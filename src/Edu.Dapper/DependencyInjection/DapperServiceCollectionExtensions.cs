@@ -95,6 +95,7 @@ public static class DapperServiceCollectionExtensions
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
+        services.TryAddTransient(typeof(ISelfProxy<>), typeof(SelfProxy<>));
         services.AddScoped<StagingTableManager>();
         services.AddScoped<IBulkExecutor, MySqlBulkExecutor>();
         services.AddScoped<ICacheInvalidator, CacheInvalidator>();

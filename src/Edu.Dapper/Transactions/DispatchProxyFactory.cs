@@ -5,6 +5,29 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Edu.Dapper.Transactions;
 
 /// <summary>
+/// 自调用失效的显式逃生口：注入本接口取到代理实例，再调用带事务的方法。
+/// <para>方案不承诺自动解决接口自调用绕过代理的问题；优先拆服务，其次显式使用工作单元。</para>
+/// </summary>
+/// <typeparam name="TService">服务接口。</typeparam>
+public interface ISelfProxy<TService> where TService : class
+{
+    /// <summary>带事务拦截的代理实例。</summary>
+    TService Instance { get; }
+}
+
+/// <summary>默认自代理实现：从容器取已注册的代理实例。</summary>
+/// <typeparam name="TService">服务接口。</typeparam>
+public sealed class SelfProxy<TService> : ISelfProxy<TService> where TService : class
+{
+    /// <summary>创建自代理。</summary>
+    /// <param name="instance">容器解析出的代理实例。</param>
+    public SelfProxy(TService instance) => Instance = instance;
+
+    /// <inheritdoc />
+    public TService Instance { get; }
+}
+
+/// <summary>
 /// 零依赖声明式事务代理工厂：.NET 内置 DispatchProxy，仅代理接口。
 /// </summary>
 public static class DispatchProxyFactory
