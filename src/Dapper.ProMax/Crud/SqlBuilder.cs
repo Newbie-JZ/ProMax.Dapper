@@ -136,9 +136,8 @@ public static class SqlBuilder
     public static (string Sql, object Parameters) BuildDelete(EntityMetadata metadata, IDbDialect? dialect = null)
     {
         var d = dialect ?? MySqlDialect.Instance;
-        var key = RequireKey(metadata);
-        return ($"DELETE FROM {d.Quote(metadata.TableName)} WHERE {d.Quote(key.ColumnName)} = @Key",
-            new DynamicParameters());
+        RequireKey(metadata);
+        return (SqlTemplateCache.Delete(metadata, d), new DynamicParameters());
     }
 
     /// <summary>生成按主键查询单行的语句。</summary>
@@ -150,7 +149,8 @@ public static class SqlBuilder
     {
         var d = dialect ?? MySqlDialect.Instance;
         var key = RequireKey(metadata);
-        return (BuildSelect(metadata, d) + $" WHERE {d.Quote(key.ColumnName)} = @Key", new DynamicParameters());
+        return (SqlTemplateCache.Select(metadata, d) + $" WHERE {d.Quote(key.ColumnName)} = @Key",
+            new DynamicParameters());
     }
 
     /// <summary>生成全表查询语句。</summary>
@@ -160,7 +160,7 @@ public static class SqlBuilder
     public static (string Sql, object Parameters) BuildGetAll(EntityMetadata metadata, IDbDialect? dialect = null)
     {
         var d = dialect ?? MySqlDialect.Instance;
-        return (BuildSelect(metadata, d), new DynamicParameters());
+        return (SqlTemplateCache.Select(metadata, d), new DynamicParameters());
     }
 
     /// <summary>生成按主键存在性查询语句。</summary>
@@ -171,8 +171,8 @@ public static class SqlBuilder
     public static (string Sql, object Parameters) BuildExists(EntityMetadata metadata, IDbDialect? dialect = null)
     {
         var d = dialect ?? MySqlDialect.Instance;
-        var key = RequireKey(metadata);
-        return (d.BuildExists(metadata.TableName, key.ColumnName), new DynamicParameters());
+        RequireKey(metadata);
+        return (SqlTemplateCache.Exists(metadata, d), new DynamicParameters());
     }
 
     /// <summary>生成自增键回读语句。</summary>
@@ -180,7 +180,7 @@ public static class SqlBuilder
     /// <param name="dialect">数据库方言；为空用 MySQL。</param>
     /// <returns>SQL 文本。</returns>
     public static string BuildLastInsertId(EntityMetadata metadata, IDbDialect? dialect = null) =>
-        (dialect ?? MySqlDialect.Instance).BuildLastInsertId(metadata.TableName);
+        SqlTemplateCache.LastInsertId(metadata, dialect ?? MySqlDialect.Instance);
 
     /// <summary>引用 MySQL 标识符，拒绝注入字符（兼容重载，固定 MySQL 方言）。</summary>
     /// <param name="identifier">表名或列名。</param>
@@ -190,9 +190,6 @@ public static class SqlBuilder
 
     private static ColumnMetadata RequireKey(EntityMetadata metadata) =>
         metadata.PrimaryKey ?? throw new InvalidOperationException($"{metadata.TableName} 缺少主键。");
-
-    private static string BuildSelect(EntityMetadata metadata, IDbDialect d) =>
-        $"SELECT {string.Join(", ", metadata.Columns.Select(c => d.Quote(c.ColumnName)))} FROM {d.Quote(metadata.TableName)}";
 
     private static bool ShouldSkip(ColumnMetadata column, object? value)
     {
