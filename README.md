@@ -45,11 +45,11 @@ Dapper.ProMax.slnx
 | `Session` | `DbSession`、`UnitOfWork`、保存点、连接路由、`ConnectionFactoryBase` |
 | `Crud` | 仓储、SqlBuilder、`SqlTemplateCache`、谓词驱动的查询仓储 |
 | `Query` | 谓词系统与分页（偏移 / 键集游标） |
-| `Mapping` | 元数据、注解、类型映射、审计字段、雪花 ID 配置相关注解 |
+| `Mapping` | 元数据、注解、类型映射、`IMappingRegistry`、审计字段、雪花 ID 配置相关注解 |
 | `Bulk` | `BulkExecutorBase`、通用批量执行器、批量选项 |
 | `Caching` | 内存缓存、声明式缓存上下文、缓存失效 |
 | `Transactions` | 声明式事务代理、重试策略 |
-| `Dialects` | 方言抽象（标识符 / 自增回读 / Upsert / 分页） |
+| `Dialects` | 方言抽象（标识符 / 自增回读 / Upsert / 分页）与 `DialectResolver` |
 | `Guard` | SQL 安全门禁 |
 | `Ids` | 雪花算法 ID 生成器 |
 | `Observability` | 慢查询观测（默认 Trace 输出） |
@@ -153,7 +153,7 @@ var cursor = await queryRepo.QueryCursorPageAsync(
 
 ```bash
 dotnet build Dapper.ProMax.slnx        # 0 警告 0 错误
-dotnet test  Dapper.ProMax.slnx        # 107 单测通过；集成测试需 Docker
+dotnet test  Dapper.ProMax.slnx        # 109 单测通过；集成测试需 Docker
 ```
 
 集成测试默认跳过，设置环境变量 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 并确保本机 Docker 可用后执行。

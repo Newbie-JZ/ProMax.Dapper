@@ -1,6 +1,6 @@
 # 系统性优化与重构设计
 
-> 状态：**已实施完成**（4 个阶段全部通过验证，已合并 `main` 并推送；详见文末「实施记录」）。
+> 状态：**已实施完成且全部设计目标闭环**（4 阶段 + 3 项未达成目标补齐，均已验证并合并 `main`；详见文末「实施记录」）。
 > 目标：提升可维护性与扩展性，保持现有功能与公共 API 行为不变。
 > 说明：第 2～4 节为重构前的问题盘点与方案设计，作为决策依据原样保留；实际落地结果见第 5 节与第 8 节。
 
@@ -116,7 +116,7 @@ Abstractions（契约） ← Session（会话/UoW） ← Crud（仓储）
 | `EntityMetadata` | 元数据 + 每次计算列投影 | 构造时一次性计算 `WritableColumns` / `ComputedColumns` 并只读暴露（零分配） |
 | `BulkExecutor` | 4 个独立实现各自完整逻辑 | 主库新增 `BulkExecutorBase` 抽象基类承载 `Chunk/Resolve/InsertChunks/BuildUpdateRow/BuildValuesSelect`；Provider 只覆写差异点（`ShouldUseFastPath`、`FastInsertAsync`、`BuildUpsert` 来源） |
 | `ConnectionFactory` | 3 个独立实现重复装饰 | 主库新增 `ConnectionFactoryBase`：封装 `HasReplica` 判断、连接串选择、慢查询装饰；Provider 仅实现 `CreateRaw(role, cs)` 与 `Tune(cs)` |
-| `Provider 注册` | 5 处手写样板 | 主库新增 `ProviderRegistration` fluent 助手：`services.UseProvider<TDialect, TFactory, TBulk>()`，Provider 注册入口缩为 1~2 行 |
+| `Provider 注册` | 5 处手写样板 | 主库新增 `ProviderRegistration` fluent 助手：`ProviderRegistration.For(services).WithDialect(...).WithConnectionFactory<...>().WithBulkExecutor<...>().Done()`，Provider 核心装配统一 |
 | `TransactionInterceptor` | 事务 + 缓存 + 超时混合 | 拆为 `TransactionInterceptor`（事务/超时）+ `CacheableInterceptor`（缓存上下文）两个拦截器；DispatchProxy 不支持多拦截器，改为在单一拦截器内委托给两个可注入策略对象 |
 | `MappingRegistry` | 全局静态 + 副作用 | 增加 `IMappingRegistry` 实例接口并注入；保留静态门面兼容旧 API，内部委托给实例 |
 
@@ -264,29 +264,34 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 | CRUD 每次元数据投影 | 2 次 ToList | **0**（构造时预计算 + 字典索引） | ✅ |
 | SQL 模板生成 | 每次拼接 | **ConditionalWeakTable 缓存** | ✅ |
 | 代理特性查找 | 每次反射 | **InterceptorReflectionCache 缓存** | ✅ |
+| 方言默认值决策源 | 12 处（11 兜底 + 1 DI 注册） | **1 处**（`DialectResolver`，旧写法零残留） | ✅ |
+| Provider 核心装配 | 5 处手写 `Replace` / `TryAdd` 样板 | **1 个 fluent 助手 + 5 处链式调用**（样板零残留） | ✅ |
+| 映射注册中心 | 仅静态门面 | **`IMappingRegistry` 实例 + 共享同一实例的静态门面**（无双轨） | ✅ |
 | 主库依赖 | 3 个 | **3 个**（不变） | ✅ |
-| 公共 API | — | **完全兼容** | ✅ |
-| 单元测试 | 107 通过 | **107 通过 / 0 失败**（2 集成按设计跳过） | ✅ 零回归 |
+| 公共 API | — | **完全兼容**（新增均为可选参数 / 新类型） | ✅ |
+| 单元测试 | 107 通过 | **109 通过 / 0 失败**（原 107 + 新增 2；2 集成按设计跳过） | ✅ 零回归 |
 
-### 5.2 未达成（如实记录，不粉饰）
+### 5.2 原未达成项已全部闭环
 
-| 设计目标 | 实测结果 | 原因 / 处置 |
+首轮重构后曾如实记录 3 项未达成目标，本轮已全部补齐：
+
+| 原设计目标 | 闭环方式 | 验证 |
 |---|---|---|
-| 方言默认值来源 11 处 → 1 处 | **仍为 11 处**（`SqlBuilder` 9 处 + 2 个仓储构造各 1 处） | R4 仅落地 SQL 模板缓存，读路径不再重复拼 SQL；但 `dialect ?? MySqlDialect.Instance` 兜底表达式未收敛为统一 `DialectResolver`。属**部分实施**，不影响功能。 |
-| Provider 注册入口各 8~15 行 → 2~4 行 | **保持原样** | R6 `ProviderRegistration` 助手经评估未实施：5 个入口各仅 2~4 行核心注册，间接层成本高于收益，且 DI 顺序敏感。保留现状更安全。 |
-| `IMappingRegistry` 实例接口 + 静态门面 | **未实施** | 静态门面本就是进程级语义，引入实例接口会形成双轨；真实缺陷（`Reset()` 不清 Dapper 全局 TypeMap）已直接修复。 |
+| 方言默认值来源 11 处 → 1 处 | 新增 `DialectResolver.Default/Resolve`，12 处旧决策源（11 兜底 + 1 DI 注册）全部替换，旧写法零残留 | 零残留 + 109 单测 |
+| Provider 注册入口统一 | 新增 `ProviderRegistration` fluent 助手（6 个装配方法），5 个 Provider 核心装配改为链式调用，手写 `Replace/TryAdd` 样板零残留；MySQL 暂存表、SQLite 忙冲突重试、Redis multiplexer、Sharding 规则等特有配置原样保留 | 零残留 + 5 个 Provider 测试 |
+| `IMappingRegistry` 实例接口 + 静态门面 | 新增契约与 `EntityMappingRegistry` 唯一实现；静态门面委托给共享实例 `Ambient`，DI 注册指向同一对象，无双轨；仓储新增可选 `registry` 参数保持旧调用兼容 | 2 个新增测试（`ReferenceEquals` + 注册/Reset 双向可见） |
 
 ### 5.3 代码规模变化（实测）
 
-| 模块 | 重构前 | 重构后 | 变化 |
+| 模块 | 重构前 | 闭环后 | 变化 |
 |---|---:|---:|---:|
-| `Dapper.ProMax`（主库） | 111 文件 / 4932 行 | 115 文件 / 5233 行 | +4 文件 / +301 行（新增 4 个基类与缓存类型） |
-| `Dapper.ProMax.Mysql` | 7 文件 / 584 行 | 7 文件 / 466 行 | −118 行 |
-| `Dapper.ProMax.Sqlite` | 7 文件 / 507 行 | 7 文件 / 281 行 | −226 行 |
-| `Dapper.ProMax.PostgreSql` | 7 文件 / 542 行 | 7 文件 / 324 行 | −218 行 |
+| `Dapper.ProMax`（主库） | 111 文件 / 4932 行 | 119 文件 / 5389 行 | +8 文件 / +457 行（新增基类、缓存、装配助手、注册中心） |
+| `Dapper.ProMax.Mysql` | 7 文件 / 584 行 | 7 文件 / 464 行 | −120 行 |
+| `Dapper.ProMax.Sqlite` | 7 文件 / 507 行 | 7 文件 / 277 行 | −230 行 |
+| `Dapper.ProMax.PostgreSql` | 7 文件 / 542 行 | 7 文件 / 321 行 | −221 行 |
 | `Dapper.ProMax.Redis` | 3 文件 / 155 行 | 3 文件 / 155 行 | 不变 |
 | `Dapper.ProMax.Sharding` | 9 文件 / 244 行 | 9 文件 / 244 行 | 不变 |
-| **Provider 合计** | **2032 行** | **1470 行** | **净减 562 行** |
+| **Provider 合计** | **2032 行** | **1461 行** | **净减 571 行** |
 
 ---
 
@@ -303,7 +308,7 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 
 ## 7. 结论
 
-当前架构的**依赖方向健康、抽象边界清晰**，主要问题集中在「**实现层重复**」而非「架构层错误」。因此重构以**提取公共基类 + 预计算缓存 + 装配统一**为主，不涉及架构反转或 API 破坏。按 4 阶段推进、每阶段独立验证，已在保持 107 测试全绿的前提下，将批量与连接样板代码减半、高频路径零分配。未达成的 3 项目标（方言默认值收敛、注册助手、实例级 MappingRegistry）已在第 5.2 节如实记录，不影响功能与公共 API。
+当前架构的**依赖方向健康、抽象边界清晰**，主要问题集中在「**实现层重复**」而非「架构层错误」。因此重构以**提取公共基类 + 预计算缓存 + 装配统一**为主，不涉及架构反转或 API 破坏。按 4 阶段推进、每阶段独立验证，已在保持测试全绿的前提下，将批量与连接样板代码减半、高频路径零分配。首轮未达成的 3 项目标（方言默认值收敛、注册助手、实例级 MappingRegistry）已全部补齐（见第 5.2 节），设计目标完全闭环，公共 API 保持兼容。
 
 ---
 
@@ -315,8 +320,11 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 |---|---|---|---|
 | 1 | `1ffe69e` / `refactor-phase1-base` | R3 元数据预计算 + 列字典索引；R4 SQL 模板缓存（`SqlTemplateCache`）；R7 泛型仓储改名 `RepositoryOfTKey` / `IRepositoryOfTKey` | 107 通过 |
 | 2 | `aeb6fd6` / `refactor-phase2-bases` | R1 `BulkExecutorBase`；R2 `ConnectionFactoryBase`；4 个批量执行器 / 3 个连接工厂改为继承 + hook | 107 通过 |
-| 3 | `3dff77a` / `refactor-phase3-cache` | R5 `InterceptorReflectionCache`（特性查找按方法 + 目标类型缓存）；R6 经评估未实施 | 107 通过 |
-| 4 | `aa88b17` / `refactor-phase4-state` | 修复 `MappingRegistry.Reset()` 不清 Dapper 全局 TypeMap 的真实缺陷；`TypeHandlerRegistry` 注册幂等；`IMappingRegistry` 经评估未实施 | 107 通过 |
+| 3 | `3dff77a` / `refactor-phase3-cache` | R5 `InterceptorReflectionCache`（特性查找按方法 + 目标类型缓存）；R6 当时未实施，已于阶段 6 补齐 | 107 通过 |
+| 4 | `aa88b17` / `refactor-phase4-state` | 修复 `MappingRegistry.Reset()` 不清 Dapper 全局 TypeMap 的真实缺陷；`TypeHandlerRegistry` 注册幂等 | 107 通过 |
+| 5 | `324e337` | 新增 `DialectResolver`，12 处方言默认决策源收敛为 1 | 107 通过 |
+| 6 | `4230788` | 新增 `ProviderRegistration`，5 个 Provider 装配统一，手写样板零残留 | 107 通过 |
+| 7 | `9335b9c` | 新增 `IMappingRegistry` + 共享实例静态门面，2 个新测试 | 109 通过 |
 
-**合并结果**：`main` fast-forward 至 `aa88b17`；推送 `b53ea25..aa88b17 main -> main`；本地 HEAD 与 `origin/main` 一致。
+**合并结果**：阶段 1-4 在 `feature-0.1` 验证后 fast-forward 合并 `main`；阶段 5-7（目标闭环）直接在 `main` 增量提交。
 **回滚点**：`feature-0.1` 分支与 4 个阶段 tag（`refactor-phase1-base` ~ `refactor-phase4-state`）均保留。

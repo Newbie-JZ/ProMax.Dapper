@@ -126,8 +126,11 @@ lambda (x => x.Score > 50)
 | `ConnectionFactoryBase` | 连接串选择 + 副本回落 + 慢查询装饰 | `CreateRaw(role, cs)` / `TuneCore(cs)`（SQLite 另覆写 `HasReplica=false`） |
 | `SqlTemplateCache` | 以 `ConditionalWeakTable` 绑定元数据生命周期，缓存与实体值无关的静态 SQL | 无（方言作为缓存键的一部分） |
 | `InterceptorReflectionCache` | 按（接口方法，目标类型）缓存事务/缓存特性查找结果 | 无 |
+| `DialectResolver` | 默认方言唯一决策点（`Default` / `Resolve`），替换原先 12 处兜底 | 无（Provider 通过 DI 覆盖） |
+| `ProviderRegistration` | fluent 助手统一方言/连接工厂/批量/缓存的注册语义 | 6 个装配方法按需链式调用 |
+| `IMappingRegistry` | 映射注册中心契约，与静态门面共享唯一实例，无双轨状态 | 仓储可选注入，旧构造签名兼容 |
 
-`EntityMetadata` 在构造时一次性预计算列投影并以字典索引，消除 CRUD 高频路径的 LINQ 分配。
+`EntityMetadata` 在构造时一次性预计算列投影并以字典索引，消除 CRUD 高频路径的 LINQ 分配。装配统一走 `ProviderRegistration`，默认方言由 `DialectResolver` 单点决策；静态门面 `MappingRegistry` 委托给 DI 共享的同一实例。
 
 > 设计依据与逐阶段实施记录见 [重构设计](refactoring-design.md)。
 
@@ -166,7 +169,7 @@ tests/
 
 - SQLite Provider 使用内存库做端到端验证，无需外部依赖
 - 集成测试通过 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 开启
-- 当前规模：107 单元测试通过，2 集成测试按设计跳过
+- 当前规模：109 单元测试通过，2 集成测试按设计跳过
 
 ---
 
