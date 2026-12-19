@@ -1,0 +1,158 @@
+# Dapper.ProMax
+
+一个零第三方运行时依赖的 Dapper 增强数据访问层。主库只依赖 `Dapper` + `Microsoft.Extensions.DependencyInjection` + `Microsoft.Extensions.Options`，所有数据库驱动、缓存后端、观测实现均以独立 Provider 提供，按需引用。
+
+- 目标框架：.NET 10 / C# 14
+- 构建约定：Nullable 开启、警告即错误、XML 文档强制、一类型一文件
+- 仓库：`https://gitee.com/yuexiademao/dapper.-pro-max.git`
+
+---
+
+## 1. 核心理念
+
+| 原则 | 说明 |
+|---|---|
+| 主库极简 | 主库只保留抽象与通用实现，不绑定任何具体数据库/缓存/日志框架 |
+| Provider 化 | MySQL / SQLite / PostgreSQL / Redis / 分库分表各自独立项目，按需引用 |
+| 显式优于隐式 | 连接路由、缓存、Upsert 冲突策略均显式声明，不做 SQL 文本猜测 |
+| 参数化一切 | 谓词、分页、批量、过滤条件全部走 `DynamicParameters`，杜绝 SQL 注入 |
+| 横切可插拔 | 逻辑删除、多租户、乐观锁、SQL 门禁、字段策略通过注解 + 策略注入，不侵入业务代码 |
+
+---
+
+## 2. 项目结构
+
+```
+Dapper.ProMax.slnx
+├── src/
+│   ├── Dapper.ProMax/            # 主库：抽象 + 通用实现（3 个依赖）
+│   ├── Dapper.ProMax.Mysql/      # MySQL Provider（连接调优 + LOAD DATA）
+│   ├── Dapper.ProMax.Sqlite/     # SQLite Provider（WAL/PRAGMA + ON CONFLICT）
+│   ├── Dapper.ProMax.PostgreSql/ # PostgreSQL Provider（COPY + ON CONFLICT）
+│   ├── Dapper.ProMax.Redis/      # Redis 共享缓存 Provider
+│   └── Dapper.ProMax.Sharding/   # 分库分表路由 Provider
+└── tests/
+    ├── Dapper.ProMax.UnitTests/           # 主库单测
+    ├── Dapper.ProMax.IntegrationTests/    # Docker 集成测试
+    └── Dapper.ProMax.*.UnitTests/         # 各 Provider 单测
+```
+
+### 主库内部命名空间
+
+| 命名空间 | 职责 |
+|---|---|
+| `Abstractions` | 会话 / 工作单元 / 缓存 / 批量 / 路由等接口 |
+| `Session` | `DbSession`、`UnitOfWork`、保存点、连接路由 |
+| `Crud` | 仓储、SqlBuilder、谓词驱动的查询仓储 |
+| `Query` | 谓词系统与分页（偏移 / 键集游标） |
+| `Mapping` | 元数据、注解、类型映射、审计字段、雪花 ID 配置相关注解 |
+| `Bulk` | 通用批量执行器、批量选项 |
+| `Caching` | 内存缓存、声明式缓存上下文、缓存失效 |
+| `Transactions` | 声明式事务代理、重试策略 |
+| `Dialects` | 方言抽象（标识符 / 自增回读 / Upsert / 分页） |
+| `Guard` | SQL 安全门禁 |
+| `Ids` | 雪花算法 ID 生成器 |
+| `Observability` | 慢查询观测（默认 Trace 输出） |
+| `DependencyInjection` | 注册入口与配置 |
+
+---
+
+## 3. 能力矩阵
+
+| 能力 | 主库 | MySQL | SQLite | PostgreSQL | Redis | Sharding |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| 会话 / UoW / 保存点 | ✅ | | | | | |
+| 声明式事务 + 整单元重试 | ✅ | | | | | |
+| 通用 CRUD 仓储 | ✅ | | | | | |
+| 谓词系统（lambda 类型安全） | ✅ | | | | | |
+| 偏移分页 + 键集游标分页 | ✅ | | | | | |
+| 批量 INSERT / UPSERT / UPDATE / DELETE | ✅ | LOAD DATA 加速 | ON CONFLICT | COPY 加速 | | |
+| 读写分离路由 | ✅ | ✅ | | ✅ | | |
+| 查询缓存（内存 / 标签失效） | ✅ | | | | ✅ 共享缓存 | |
+| 声明式 `[Cacheable]` | ✅ | | | | | |
+| 逻辑删除 / 多租户 / 乐观锁 | ✅ | | | | | |
+| SQL 安全门禁 / 字段策略 | ✅ | | | | | |
+| 雪花 ID / 通用实体基类 | ✅ | | | | | |
+| 分库分表路由 | | | | | | ✅ |
+| 慢查询观测 | ✅ Trace | | | | | |
+
+---
+
+## 4. 快速开始
+
+### 4.1 安装
+
+```bash
+dotnet add package Dapper.ProMax
+# 按数据库选择其一
+dotnet add package Dapper.ProMax.Mysql
+dotnet add package Dapper.ProMax.Sqlite
+dotnet add package Dapper.ProMax.PostgreSql
+```
+
+### 4.2 注册
+
+```csharp
+// MySQL
+services.AddDapperProMaxMySql(
+    o => o.ConnectionStrings.Primary = "Server=localhost;Database=demo;",
+    mysql => mysql.Connection.MaximumPoolSize = 100);
+
+// SQLite
+services.AddDapperProMaxSqlite(
+    o => o.ConnectionStrings.Primary = "Data Source=demo.db;");
+
+// PostgreSQL
+services.AddDapperProMaxPostgreSql(
+    o => o.ConnectionStrings.Primary = "Host=localhost;Database=demo;");
+```
+
+### 4.3 定义实体与使用仓储
+
+```csharp
+[Table("users")]
+public sealed class User : AutoIncrementEntity
+{
+    [Column("user_name")]
+    public string Name { get; set; } = string.Empty;
+}
+
+// 注入基础仓储
+public sealed class UserService(IRepository<User, long> repo)
+{
+    public Task<User?> Get(long id) => repo.GetAsync(id);
+    public Task<long> Create(string name) => repo.InsertAsync(new User { Name = name });
+}
+```
+
+### 4.4 动态查询与分页
+
+```csharp
+// 注入查询仓储 IQueryRepository<User>
+var page = await queryRepo.QueryPageAsync(
+    new PageSpec(Page: 2, PageSize: 20),
+    PredicateBuilder<User>.Ge(x => x.CreatedAt, DateTimeOffset.UtcNow.AddDays(-7))
+        .And(PredicateBuilder<User>.Like(x => x.Name, "张")));
+
+// 键集游标分页（深分页 O(log N)）
+var cursor = await queryRepo.QueryCursorPageAsync(
+    new CursorPageSpec(nameof(User.Id), AfterValue: lastId, Take: 20));
+```
+
+---
+
+## 5. 文档
+
+- [使用方案](docs/usage-guide.md) — 各能力的完整使用示例与配置说明
+- [架构设计](docs/architecture.md) — 分层设计、关键决策、扩展点
+
+---
+
+## 6. 构建与测试
+
+```bash
+dotnet build Dapper.ProMax.slnx        # 0 警告 0 错误
+dotnet test  Dapper.ProMax.slnx        # 107 单测通过；集成测试需 Docker
+```
+
+集成测试默认跳过，设置环境变量 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 并确保本机 Docker 可用后执行。
