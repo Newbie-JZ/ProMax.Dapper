@@ -1,4 +1,3 @@
-using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Redis;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,12 +41,13 @@ public static class RedisServiceCollectionExtensions
             return ConnectionMultiplexer.Connect(value);
         });
 
-        services.Replace(ServiceDescriptor.Singleton<IQueryCache>(sp =>
-        {
-            var options = sp.GetRequiredService<IOptions<RedisProviderOptions>>().Value;
-            var multiplexer = sp.GetRequiredService<IConnectionMultiplexer>();
-            return new RedisQueryCache(multiplexer, options.KeyPrefix);
-        }));
-        return services;
+        return ProviderRegistration.For(services)
+            .WithQueryCache(sp =>
+            {
+                var options = sp.GetRequiredService<IOptions<RedisProviderOptions>>().Value;
+                var multiplexer = sp.GetRequiredService<IConnectionMultiplexer>();
+                return new RedisQueryCache(multiplexer, options.KeyPrefix);
+            })
+            .Done();
     }
 }

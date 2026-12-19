@@ -1,7 +1,6 @@
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Sharding;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dapper.ProMax.Sharding;
 
@@ -24,7 +23,8 @@ public static class ShardingServiceCollectionExtensions
 
         services.AddDapperProMax(configure);
         services.AddOptions<ShardingOptions>().Configure(configureSharding);
-        services.TryAddSingleton<IShardingRouter, ShardingRouter>();
-        return services;
+        return ProviderRegistration.For(services)
+            .WithSingleton<IShardingRouter, ShardingRouter>()
+            .Done();
     }
 }

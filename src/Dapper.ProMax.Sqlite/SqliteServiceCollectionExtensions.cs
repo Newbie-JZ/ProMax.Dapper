@@ -1,13 +1,9 @@
-using Dapper.ProMax.Abstractions;
-using Dapper.ProMax.Bulk;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
-using Dapper.ProMax.Session;
 using Dapper.ProMax.Sqlite;
 using Dapper.ProMax.Transactions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Dapper.ProMax.Sqlite;
@@ -35,29 +31,29 @@ public static class SqliteServiceCollectionExtensions
         services.AddOptions<SqliteProviderOptions>();
         if (configureSqlite is not null) services.Configure(configureSqlite);
 
-        services.Replace(ServiceDescriptor.Singleton<IDbDialect>(SqliteDialect.Instance));
-        services.TryAddSingleton<IConnectionFactory, SqliteConnectionFactory>();
-        services.Replace(ServiceDescriptor.Scoped<IBulkExecutor, SqliteOptimizedBulkExecutor>());
-
         // 用户未显式配置重试时，提供 SQLite 忙冲突专用的整单元重试；
         // 若已配置 Exponential，则尊重用户参数（保持主库语义）。
-        services.Replace(ServiceDescriptor.Singleton<IRetryPolicy>(sp =>
-        {
-            var mainOptions = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value;
-            if (mainOptions.Retry.Kind == RetryKind.Exponential)
+        return ProviderRegistration.For(services)
+            .WithDialect(SqliteDialect.Instance)
+            .WithConnectionFactory<SqliteConnectionFactory>()
+            .WithBulkExecutor<SqliteOptimizedBulkExecutor>()
+            .ReplaceSingleton<IRetryPolicy>(sp =>
             {
+                var mainOptions = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value;
+                if (mainOptions.Retry.Kind == RetryKind.Exponential)
+                {
+                    return new ExponentialRetryPolicy(
+                        Math.Max(1, mainOptions.Retry.MaxAttempts),
+                        TimeSpan.FromMilliseconds(Math.Max(1, mainOptions.Retry.BaseDelayMs)));
+                }
+                var tuning = sp.GetRequiredService<IOptions<SqliteProviderOptions>>().Value.BusyRetry;
+                if (!tuning.Enabled) return new NoRetryPolicy();
                 return new ExponentialRetryPolicy(
-                    Math.Max(1, mainOptions.Retry.MaxAttempts),
-                    TimeSpan.FromMilliseconds(Math.Max(1, mainOptions.Retry.BaseDelayMs)));
-            }
-            var tuning = sp.GetRequiredService<IOptions<SqliteProviderOptions>>().Value.BusyRetry;
-            if (!tuning.Enabled) return new NoRetryPolicy();
-            return new ExponentialRetryPolicy(
-                maxAttempts: Math.Max(1, tuning.MaxAttempts),
-                baseDelay: TimeSpan.FromMilliseconds(Math.Max(1, tuning.BaseDelayMs)),
-                isTransient: IsSqliteBusy);
-        }));
-        return services;
+                    maxAttempts: Math.Max(1, tuning.MaxAttempts),
+                    baseDelay: TimeSpan.FromMilliseconds(Math.Max(1, tuning.BaseDelayMs)),
+                    isTransient: IsSqliteBusy);
+            })
+            .Done();
     }
 
     private static bool IsSqliteBusy(Exception exception)

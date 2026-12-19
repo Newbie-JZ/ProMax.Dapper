@@ -1,11 +1,7 @@
-using Dapper.ProMax.Abstractions;
-using Dapper.ProMax.Bulk;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
 using Dapper.ProMax.PostgreSql;
-using Dapper.ProMax.Session;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dapper.ProMax.PostgreSql;
 
@@ -31,9 +27,10 @@ public static class PostgreSqlServiceCollectionExtensions
         services.AddOptions<PostgreSqlProviderOptions>();
         if (configurePostgreSql is not null) services.Configure(configurePostgreSql);
 
-        services.Replace(ServiceDescriptor.Singleton<IDbDialect>(PostgreSqlDialect.Instance));
-        services.TryAddSingleton<IConnectionFactory, PostgreSqlConnectionFactory>();
-        services.Replace(ServiceDescriptor.Scoped<IBulkExecutor, PostgreSqlOptimizedBulkExecutor>());
-        return services;
+        return ProviderRegistration.For(services)
+            .WithDialect(PostgreSqlDialect.Instance)
+            .WithConnectionFactory<PostgreSqlConnectionFactory>()
+            .WithBulkExecutor<PostgreSqlOptimizedBulkExecutor>()
+            .Done();
     }
 }
