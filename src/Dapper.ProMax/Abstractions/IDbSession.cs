@@ -39,9 +39,10 @@ public interface IDbSession : IAsyncDisposable
 }
 
 /// <summary>
-/// 会话的物理连接访问口：仅供批量执行器在同一事务内取连接/事务使用，不对外暴露。
+/// 会话的物理连接访问口：供批量执行器在同一事务内取连接/事务使用。
+/// 由数据库专项 Provider 实现物理连接的特殊处理（LOAD DATA / PRAGMA 等）。
 /// </summary>
-internal interface ISessionConnectionAccessor
+public interface ISessionConnectionAccessor
 {
     /// <summary>会话持有的物理连接。</summary>
     IDbConnection Connection { get; }

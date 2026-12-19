@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Dapper.ProMax.Mysql</RootNamespace>
+    <AssemblyName>Dapper.ProMax.Mysql</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackageId>Dapper.ProMax.Mysql</PackageId>
+    <Description>MySQL 专项 Provider：连接串调优、LOAD DATA 高速导入、参数上限感知分批、暂存表 Upsert 合并。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Dapper.ProMax/Dapper.ProMax.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="MySqlConnector" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

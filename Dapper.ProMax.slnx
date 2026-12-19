@@ -1,9 +1,13 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Dapper.ProMax/Dapper.ProMax.csproj" />
+    <Project Path="src/Dapper.ProMax.Mysql/Dapper.ProMax.Mysql.csproj" />
+    <Project Path="src/Dapper.ProMax.Sqlite/Dapper.ProMax.Sqlite.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Dapper.ProMax.UnitTests/Dapper.ProMax.UnitTests.csproj" />
     <Project Path="tests/Dapper.ProMax.IntegrationTests/Dapper.ProMax.IntegrationTests.csproj" />
+    <Project Path="tests/Dapper.ProMax.Mysql.UnitTests/Dapper.ProMax.Mysql.UnitTests.csproj" />
+    <Project Path="tests/Dapper.ProMax.Sqlite.UnitTests/Dapper.ProMax.Sqlite.UnitTests.csproj" />
   </Folder>
 </Solution>

@@ -2,6 +2,7 @@ using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.Caching;
 using Dapper.ProMax.Crud;
+using Dapper.ProMax.Dialects;
 using Dapper.ProMax.Mapping;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
@@ -50,6 +51,8 @@ public static class DapperServiceCollectionExtensions
             };
         });
 
+        // 默认 MySQL 方言；专项 Provider 通过 Replace 覆盖为 SQLite 等实现。
+        services.TryAddSingleton<IDbDialect>(MySqlDialect.Instance);
         services.TryAddSingleton<IConnectionFactory, ConnectionFactory>();
         services.TryAddSingleton<IConnectionRouter, ConnectionRouter>();
         services.TryAddSingleton<IEntityMetadataProvider, ReflectionMetadataProvider>();

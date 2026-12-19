@@ -19,11 +19,6 @@ public interface IConnectionFactory
     /// <param name="role">连接角色。</param>
     /// <returns>未打开的连接。</returns>
     IDbConnection Create(ConnectionRole role = ConnectionRole.Primary);
-
-    /// <summary>创建原始 MySQL 连接（批量 LOAD DATA 需要具体类型）。</summary>
-    /// <param name="role">连接角色。</param>
-    /// <returns>未打开的 MySQL 连接。</returns>
-    MySqlConnection CreateMySql(ConnectionRole role = ConnectionRole.Primary);
 }
 
 /// <summary>
