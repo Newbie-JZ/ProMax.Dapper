@@ -16,26 +16,30 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
     private readonly EntityMetadata _metadata;
     private readonly IDbDialect _dialect;
     private readonly EntityQueryPolicy _policy;
+    private readonly IMappingRegistry _registry;
 
     /// <summary>创建仓储。</summary>
     /// <param name="session">当前会话。</param>
     /// <param name="metadataProvider">元数据提供者。</param>
-    /// <param name="dialect">数据库方言；为空用 MySQL。</param>
+    /// <param name="dialect">数据库方言；为空用默认方言。</param>
     /// <param name="policy">查询策略（逻辑删除/租户过滤）；为空不过滤。</param>
+    /// <param name="registry">映射注册中心；为空用进程内共享实例。</param>
     /// <exception cref="InvalidOperationException">实体无主键时抛出。</exception>
     public Repository(
         IDbSession session,
         IEntityMetadataProvider metadataProvider,
         IDbDialect? dialect = null,
-        EntityQueryPolicy? policy = null)
+        EntityQueryPolicy? policy = null,
+        IMappingRegistry? registry = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(metadataProvider);
         _session = session;
         _dialect = DialectResolver.Resolve(dialect);
         _policy = policy ?? new EntityQueryPolicy();
+        _registry = registry ?? MappingRegistry.Ambient;
         _metadata = metadataProvider.Get<T>();
-        MappingRegistry.Register<T>(metadataProvider);
+        _registry.Register<T>(metadataProvider);
         if (_metadata.PrimaryKey is null)
         {
             throw new InvalidOperationException($"实体 {typeof(T).Name} 缺少主键，无法使用仓储。");

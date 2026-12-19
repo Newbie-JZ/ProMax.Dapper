@@ -55,6 +55,8 @@ public static class DapperServiceCollectionExtensions
         // 连接工厂由数据库专项 Provider 注册（主库不依赖任何具体驱动）。
         services.TryAddSingleton<IConnectionRouter, ConnectionRouter>();
         services.TryAddSingleton<IEntityMetadataProvider, ReflectionMetadataProvider>();
+        // 映射注册中心：与静态门面共享同一实例，避免 DI 与静态门面形成双轨状态。
+        services.TryAddSingleton<IMappingRegistry>(MappingRegistry.Ambient);
         services.TryAddSingleton<ISnowflakeIdGenerator>(_ => new SnowflakeIdGenerator(new SnowflakeOptions()));
         services.TryAddSingleton(sp => new EntityQueryPolicy(sp.GetService<ITenantProvider>()));
         services.AddOptions<SqlGuardOptions>();
