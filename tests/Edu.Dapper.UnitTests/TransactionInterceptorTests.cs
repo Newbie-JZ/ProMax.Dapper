@@ -10,7 +10,10 @@ public interface ITransactionalService
 {
     Task<int> OkTaskAsync();
     Task<int> FailTaskAsync();
+    Task OkVoidTaskAsync();
+    Task FailVoidTaskAsync();
     ValueTask OkValueTaskAsync();
+    ValueTask<int> OkValueTaskIntAsync();
     ValueTask<int> FailValueTaskAsync();
     string SyncOk();
 }
@@ -32,7 +35,24 @@ public sealed class TransactionalService : ITransactionalService
     }
 
     [Transactional]
+    public async Task OkVoidTaskAsync() => await Task.Yield();
+
+    [Transactional]
+    public async Task FailVoidTaskAsync()
+    {
+        await Task.Yield();
+        throw new InvalidOperationException("void-task-fail");
+    }
+
+    [Transactional]
     public async ValueTask OkValueTaskAsync() => await Task.Yield();
+
+    [Transactional]
+    public async ValueTask<int> OkValueTaskIntAsync()
+    {
+        await Task.Yield();
+        return 7;
+    }
 
     [Transactional]
     public async ValueTask<int> FailValueTaskAsync()
@@ -82,6 +102,28 @@ public class TransactionInterceptorTests
     {
         var (proxy, uow) = CreateProxy();
         await proxy.OkValueTaskAsync();
+        uow.Scopes[0].Commits.ShouldBe(1);
+
+        await Should.ThrowAsync<InvalidOperationException>(async () => await proxy.FailValueTaskAsync());
+        uow.Scopes[1].Rollbacks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 非泛型Task成功提交_异常回滚()
+    {
+        var (proxy, uow) = CreateProxy();
+        await proxy.OkVoidTaskAsync();
+        uow.Scopes[0].Commits.ShouldBe(1);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => proxy.FailVoidTaskAsync());
+        uow.Scopes[1].Rollbacks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ValueTask泛型成功提交_非泛型异常回滚()
+    {
+        var (proxy, uow) = CreateProxy();
+        (await proxy.OkValueTaskIntAsync()).ShouldBe(7);
         uow.Scopes[0].Commits.ShouldBe(1);
 
         await Should.ThrowAsync<InvalidOperationException>(async () => await proxy.FailValueTaskAsync());
