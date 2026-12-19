@@ -4,7 +4,7 @@ using System.Data.Common;
 namespace Dapper.ProMax.Session;
 
 /// <summary>
-/// MySQL 保存点栈：名字空间固定为 <c>edu_sp_N</c>，与业务保存点隔离。
+/// MySQL 保存点栈：名字空间固定为 <c>dpm_sp_N</c>，与业务保存点隔离。
 /// </summary>
 public sealed class SavepointStack
 {
@@ -32,7 +32,7 @@ public sealed class SavepointStack
     /// <returns>保存点名。</returns>
     public string Push()
     {
-        var name = $"edu_sp_{++_counter}";
+        var name = $"dpm_sp_{++_counter}";
         Execute($"SAVEPOINT `{name}`");
         _names.Push(name);
         return name;
@@ -43,7 +43,7 @@ public sealed class SavepointStack
     /// <returns>保存点名。</returns>
     public async Task<string> PushAsync(CancellationToken ct = default)
     {
-        var name = $"edu_sp_{++_counter}";
+        var name = $"dpm_sp_{++_counter}";
         await ExecuteAsync($"SAVEPOINT `{name}`", ct).ConfigureAwait(false);
         _names.Push(name);
         return name;

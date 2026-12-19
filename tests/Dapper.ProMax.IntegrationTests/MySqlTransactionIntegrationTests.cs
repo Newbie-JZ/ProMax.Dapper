@@ -26,7 +26,7 @@ public class MySqlTransactionIntegrationTests
             await bootstrap.OpenAsync();
             await using (var command = bootstrap.CreateCommand())
             {
-                command.CommandText = "CREATE TABLE `edu_demo` (`id` INT NOT NULL PRIMARY KEY, `name` VARCHAR(32) NOT NULL)";
+                command.CommandText = "CREATE TABLE `dpm_demo` (`id` INT NOT NULL PRIMARY KEY, `name` VARCHAR(32) NOT NULL)";
                 await command.ExecuteNonQueryAsync();
             }
 
@@ -44,25 +44,25 @@ public class MySqlTransactionIntegrationTests
             await using (var outer = uow.Begin())
             {
                 await uow.Current.ExecuteAsync(new CommandSpec(
-                    "INSERT INTO `edu_demo` (`id`, `name`) VALUES (1, 'A')"));
+                    "INSERT INTO `dpm_demo` (`id`, `name`) VALUES (1, 'A')"));
                 await using (var inner = uow.Begin())
                 {
                     await uow.Current.ExecuteAsync(new CommandSpec(
-                        "INSERT INTO `edu_demo` (`id`, `name`) VALUES (2, 'B')"));
+                        "INSERT INTO `dpm_demo` (`id`, `name`) VALUES (2, 'B')"));
                     await inner.RollbackAsync();
                 }
                 // 内层回滚后外层继续写入：验证保存点回滚不影响外层事务可用性。
                 await uow.Current.ExecuteAsync(new CommandSpec(
-                    "INSERT INTO `edu_demo` (`id`, `name`) VALUES (3, 'C')"));
+                    "INSERT INTO `dpm_demo` (`id`, `name`) VALUES (3, 'C')"));
                 await outer.CommitAsync();
             }
 
             await using var verify = bootstrap.CreateCommand();
-            verify.CommandText = "SELECT COUNT(*) FROM `edu_demo` WHERE `id` = 1";
+            verify.CommandText = "SELECT COUNT(*) FROM `dpm_demo` WHERE `id` = 1";
             (await verify.ExecuteScalarAsync()).ShouldBe(1L);
-            verify.CommandText = "SELECT COUNT(*) FROM `edu_demo` WHERE `id` = 2";
+            verify.CommandText = "SELECT COUNT(*) FROM `dpm_demo` WHERE `id` = 2";
             (await verify.ExecuteScalarAsync()).ShouldBe(0L);
-            verify.CommandText = "SELECT COUNT(*) FROM `edu_demo` WHERE `id` = 3";
+            verify.CommandText = "SELECT COUNT(*) FROM `dpm_demo` WHERE `id` = 3";
             (await verify.ExecuteScalarAsync()).ShouldBe(1L);
         }
         finally

@@ -16,21 +16,21 @@ public class SavepointTests
 
         var first = await stack.PushAsync();
         var second = await stack.PushAsync();
-        first.ShouldBe("edu_sp_1");
-        second.ShouldBe("edu_sp_2");
+        first.ShouldBe("dpm_sp_1");
+        second.ShouldBe("dpm_sp_2");
 
         await stack.RollbackToAsync(second);
         connection.Statements.ShouldBe(new[]
         {
-            "SAVEPOINT `edu_sp_1`",
-            "SAVEPOINT `edu_sp_2`",
-            "ROLLBACK TO SAVEPOINT `edu_sp_2`",
-            "RELEASE SAVEPOINT `edu_sp_2`"
+            "SAVEPOINT `dpm_sp_1`",
+            "SAVEPOINT `dpm_sp_2`",
+            "ROLLBACK TO SAVEPOINT `dpm_sp_2`",
+            "RELEASE SAVEPOINT `dpm_sp_2`"
         });
         stack.Count.ShouldBe(1);
 
         await stack.ReleaseAsync(first);
-        connection.Statements.Last().ShouldBe("RELEASE SAVEPOINT `edu_sp_1`");
+        connection.Statements.Last().ShouldBe("RELEASE SAVEPOINT `dpm_sp_1`");
         stack.Count.ShouldBe(0);
     }
 
@@ -52,7 +52,7 @@ public class SavepointTests
         var connection = new RecordingConnection();
         var stack = new SavepointStack(connection, null);
 
-        (await stack.PushAsync()).ShouldBe("edu_sp_1");
+        (await stack.PushAsync()).ShouldBe("dpm_sp_1");
         connection.Statements.ShouldBeEmpty();
     }
 
@@ -65,7 +65,7 @@ public class SavepointTests
 
         var names = new[] { await stack.PushAsync(), await stack.PushAsync(), await stack.PushAsync() };
         names.Distinct().Count().ShouldBe(3);
-        names.ShouldBe(new[] { "edu_sp_1", "edu_sp_2", "edu_sp_3" });
+        names.ShouldBe(new[] { "dpm_sp_1", "dpm_sp_2", "dpm_sp_3" });
     }
 
     [Fact]
@@ -116,9 +116,9 @@ public class SavepointTests
         asyncConnection.Statements.ShouldBe(syncConnection.Statements);
         syncConnection.Statements.ShouldBe(new[]
         {
-            "SAVEPOINT `edu_sp_1`",
-            "ROLLBACK TO SAVEPOINT `edu_sp_1`",
-            "RELEASE SAVEPOINT `edu_sp_1`"
+            "SAVEPOINT `dpm_sp_1`",
+            "ROLLBACK TO SAVEPOINT `dpm_sp_1`",
+            "RELEASE SAVEPOINT `dpm_sp_1`"
         });
     }
 
@@ -129,7 +129,7 @@ public class SavepointTests
         connection.Open();
         var stack = new SavepointStack(connection, connection.BeginTransaction());
 
-        await Should.ThrowAsync<InvalidOperationException>(() => stack.RollbackToAsync("edu_sp_99"));
+        await Should.ThrowAsync<InvalidOperationException>(() => stack.RollbackToAsync("dpm_sp_99"));
         connection.Statements.ShouldBeEmpty();
     }
 }

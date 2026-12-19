@@ -14,7 +14,7 @@ public class MappingTests
     {
         var metadata = _provider.Get<UserEntity>();
 
-        metadata.TableName.ShouldBe("edu_user");
+        metadata.TableName.ShouldBe("dpm_user");
         metadata.FindByColumnName("user_name")!.MemberName.ShouldBe("Name");
         metadata.FindByColumnName("login_count")!.ColumnName.ShouldBe("login_count");
         metadata.FindByColumnName("display_name")!.IsComputed.ShouldBeTrue();

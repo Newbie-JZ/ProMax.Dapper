@@ -78,7 +78,9 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     public async Task<IReadOnlyList<T>> QueryAsync<T>(CommandSpec cmd, CancellationToken ct = default)
     {
         ThrowIfDisposed();
-        if (cmd.Cache is { Bypass: false } spec && _cache is not null)
+        // 显式 CacheSpec 优先；否则读取 [Cacheable] 声明式上下文（方法级标注自动生效）。
+        var spec = cmd.Cache ?? CacheableContext.Current;
+        if (spec is { Bypass: false } && _cache is not null)
         {
             var key = CacheKeyBuilder.Build(cmd);
             // 用具体 List<T> 作为缓存值类型：System.Text.Json 反序列化接口类型容易踩兼容性坑。
@@ -94,7 +96,9 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     public async Task<T?> QueryFirstOrDefaultAsync<T>(CommandSpec cmd, CancellationToken ct = default)
     {
         ThrowIfDisposed();
-        if (cmd.Cache is { Bypass: false } spec && _cache is not null)
+        // 显式 CacheSpec 优先；否则读取 [Cacheable] 声明式上下文（方法级标注自动生效）。
+        var spec = cmd.Cache ?? CacheableContext.Current;
+        if (spec is { Bypass: false } && _cache is not null)
         {
             var key = CacheKeyBuilder.Build(cmd);
             return await _cache.GetOrCreateAsync<T?>(

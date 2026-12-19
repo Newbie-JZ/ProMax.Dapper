@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Dapper.ProMax.PostgreSql</RootNamespace>
+    <AssemblyName>Dapper.ProMax.PostgreSql</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackageId>Dapper.ProMax.PostgreSql</PackageId>
+    <Description>PostgreSQL 专项 Provider：双引号方言、ON CONFLICT 幂等 Upsert、COPY 高速导入、Npgsql 连接调优。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Dapper.ProMax/Dapper.ProMax.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

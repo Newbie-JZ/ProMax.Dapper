@@ -17,7 +17,7 @@ public static class CacheKeyBuilder
 
     /// <summary>构造缓存键。</summary>
     /// <param name="command">命令描述。</param>
-    /// <returns>带 <c>edu:dapper:</c> 前缀的十六进制键。</returns>
+    /// <returns>带 <c>dpm:dapper:</c> 前缀的十六进制键。</returns>
     public static string Build(CommandSpec command)
     {
         var normalized = Whitespace.Replace(command.Sql, " ").Trim();
@@ -25,7 +25,7 @@ public static class CacheKeyBuilder
         builder.Append('\u001F');
         AppendParameters(builder, command.Parameters);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(builder.ToString()));
-        return "edu:dapper:" + Convert.ToHexString(hash).ToLowerInvariant();
+        return "dpm:dapper:" + Convert.ToHexString(hash).ToLowerInvariant();
     }
 
     private static void AppendParameters(StringBuilder builder, object? parameters)

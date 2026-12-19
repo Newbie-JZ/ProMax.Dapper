@@ -17,7 +17,7 @@ public class CacheTests
 
         first.ShouldBe(second);
         first.ShouldNotBe(third);
-        first.ShouldStartWith("edu:dapper:");
+        first.ShouldStartWith("dpm:dapper:");
     }
 
     [Fact]
@@ -32,7 +32,7 @@ public class CacheTests
             new Dictionary<string, object> { ["name"] = "n", ["id"] = 1 }));
 
         byDictionary.ShouldBe(byAnonymous, "同 SQL 同参数值时字典与匿名对象应产生同一键");
-        reordered.ShouldStartWith("edu:dapper:");
+        reordered.ShouldStartWith("dpm:dapper:");
         Should.NotThrow(() => CacheKeyBuilder.Build(new CommandSpec(
             "SELECT 1", new Dictionary<string, object>())));
     }

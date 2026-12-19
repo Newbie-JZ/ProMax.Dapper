@@ -4,10 +4,10 @@ using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Crud;
 using Dapper.ProMax.Mapping;
 
-namespace Dapper.ProMax.Bulk;
+namespace Dapper.ProMax.Mysql;
 
 /// <summary>
-/// 暂存表生命周期管理：edu_stg_{guid} + finally DROP，全程同一会话事务。
+/// 暂存表生命周期管理：dpm_stg_{guid} + finally DROP，全程同一会话事务。
 /// </summary>
 public sealed class StagingTableManager
 {
@@ -30,7 +30,7 @@ public sealed class StagingTableManager
     /// <returns>暂存表名。</returns>
     public async Task<string> CreateAsync(string targetTable, CancellationToken ct = default)
     {
-        var staging = $"edu_stg_{Guid.NewGuid():N}";
+        var staging = $"dpm_stg_{Guid.NewGuid():N}";
         var sql = $"CREATE TEMPORARY TABLE {SqlBuilder.Quote(staging)} LIKE {SqlBuilder.Quote(targetTable)}";
         await ExecuteAsync(sql, ct).ConfigureAwait(false);
         return staging;

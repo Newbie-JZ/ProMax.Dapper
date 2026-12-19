@@ -75,5 +75,5 @@ public sealed class RedisQueryCache : IQueryCache
         await database.KeyDeleteAsync(tagKey).ConfigureAwait(false);
     }
 
-    private static string TagKey(string tag) => "edu:dapper:tag:" + tag;
+    private static string TagKey(string tag) => "dpm:dapper:tag:" + tag;
 }

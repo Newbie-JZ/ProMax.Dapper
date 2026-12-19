@@ -106,8 +106,8 @@ public static class DapperServiceCollectionExtensions
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.TryAddTransient(typeof(ISelfProxy<>), typeof(SelfProxy<>));
-        services.AddScoped<StagingTableManager>();
-        services.AddScoped<IBulkExecutor, MySqlBulkExecutor>();
+        // 主库默认方言无关的通用批量执行器；数据库专项优化由 Provider 覆盖注册。
+        services.AddScoped<IBulkExecutor, GenericBulkExecutor>();
         services.AddScoped<ICacheInvalidator, CacheInvalidator>();
         services.AddScoped(typeof(IRepository<,>), typeof(Repository<,>));
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));

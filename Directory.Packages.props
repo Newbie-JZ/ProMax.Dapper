@@ -16,6 +16,8 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
     <!-- SQLite 专项 Provider：微软第一方 ADO.NET 驱动，与主仓 .NET 10 版本对齐。 -->
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <!-- PostgreSQL 专项 Provider：Npgsql .NET 10 线。 -->
+    <PackageVersion Include="Npgsql" Version="10.0.4" />
   </ItemGroup>
   <ItemGroup Label="测试（禁 FluentAssertions>=8 / MediatR>=12 / AutoMapper>=13）">
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />

@@ -5,7 +5,7 @@ using Xunit;
 
 namespace Dapper.ProMax.UnitTests;
 
-[Table("edu_user")]
+[Table("dpm_user")]
 public sealed class UserEntity
 {
     [Key]

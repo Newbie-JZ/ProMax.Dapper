@@ -67,5 +67,6 @@ public class MySqlProviderTests
         scope.ServiceProvider.GetRequiredService<IDbDialect>().ShouldBeOfType<MySqlDialect>();
         scope.ServiceProvider.GetRequiredService<IConnectionFactory>().ShouldBeOfType<MySqlConnectionFactory>();
         scope.ServiceProvider.GetRequiredService<IBulkExecutor>().ShouldBeOfType<MySqlOptimizedBulkExecutor>();
+        scope.ServiceProvider.GetRequiredService<StagingTableManager>().ShouldNotBeNull();
     }
 }

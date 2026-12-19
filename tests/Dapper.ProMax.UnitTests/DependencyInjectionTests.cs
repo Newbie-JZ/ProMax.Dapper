@@ -27,7 +27,7 @@ public class DependencyInjectionTests
         var cache = scope.ServiceProvider.GetRequiredService<IQueryCache>();
 
         uow.ShouldBeOfType<UnitOfWork>();
-        bulk.ShouldBeOfType<MySqlBulkExecutor>();
+        bulk.ShouldBeOfType<GenericBulkExecutor>();
         defaults.BatchSize.ShouldBe(500);
         interceptors.ShouldBeEmpty();
         cache.ShouldBeOfType<MemoryQueryCache>();

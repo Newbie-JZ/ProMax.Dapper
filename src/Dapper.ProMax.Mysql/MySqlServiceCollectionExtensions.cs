@@ -32,6 +32,7 @@ public static class MySqlServiceCollectionExtensions
 
         services.Replace(ServiceDescriptor.Singleton<IDbDialect>(MySqlDialect.Instance));
         services.Replace(ServiceDescriptor.Singleton<IConnectionFactory, MySqlConnectionFactory>());
+        services.AddScoped<StagingTableManager>();
         services.Replace(ServiceDescriptor.Scoped<IBulkExecutor, MySqlOptimizedBulkExecutor>());
         return services;
     }
