@@ -35,6 +35,16 @@ public static class MappingRegistry
         Registered[type] = true;
     }
 
-    /// <summary>清空注册记录（仅测试用）。</summary>
-    internal static void Reset() => Registered.Clear();
+    /// <summary>
+    /// 清空注册记录并移除 Dapper 全局类型映射（仅测试用）。
+    /// 注意：Dapper 的 SetTypeMap 为进程级全局状态，必须一并清理，否则跨测试类互相污染。
+    /// </summary>
+    internal static void Reset()
+    {
+        foreach (var type in Registered.Keys)
+        {
+            SqlMapper.RemoveTypeMap(type);
+        }
+        Registered.Clear();
+    }
 }
