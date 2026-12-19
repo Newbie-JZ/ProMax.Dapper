@@ -8,11 +8,8 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Dapper" />
-    <PackageReference Include="MySqlConnector" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Options" />
-    <PackageReference Include="Microsoft.Extensions.Caching.Memory" />
-    <PackageReference Include="Serilog" />
   </ItemGroup>
   <ItemGroup>
     <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">

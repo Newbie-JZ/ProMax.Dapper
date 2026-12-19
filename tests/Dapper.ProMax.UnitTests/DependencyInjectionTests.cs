@@ -1,3 +1,4 @@
+using System.Data;
 using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.Caching;
@@ -11,11 +12,16 @@ namespace Dapper.ProMax.UnitTests;
 
 public class DependencyInjectionTests
 {
+    // 主库不再注册具体连接工厂（由数据库 Provider 提供），测试注入轻量 stub。
+    private static IServiceCollection CreateServices() =>
+        new ServiceCollection()
+            .AddDapperProMax(o => o.ConnectionStrings.Primary = "Server=localhost;Database=edu;")
+            .AddSingleton<IConnectionFactory, StubConnectionFactory>();
+
     [Fact]
     public async Task AddDapperProMax能解析UoW批量执行器与批量默认选项()
     {
-        var services = new ServiceCollection();
-        services.AddDapperProMax(o => o.ConnectionStrings.Primary = "Server=localhost;Database=edu;");
+        var services = CreateServices();
 
         await using var provider = services.BuildServiceProvider();
         await using var scope = provider.CreateAsyncScope();
@@ -36,8 +42,7 @@ public class DependencyInjectionTests
     [Fact]
     public async Task 注册的拦截器被UnitOfWork与DbSession共享()
     {
-        var services = new ServiceCollection();
-        services.AddDapperProMax(o => o.ConnectionStrings.Primary = "Server=localhost;Database=edu;");
+        var services = CreateServices();
         services.AddSingleton<ISqlInterceptor, CountingInterceptor>();
 
         await using var provider = services.BuildServiceProvider();
@@ -46,6 +51,12 @@ public class DependencyInjectionTests
         var interceptors = scope.ServiceProvider.GetRequiredService<IReadOnlyList<ISqlInterceptor>>();
         interceptors.Count.ShouldBe(1);
         scope.ServiceProvider.GetRequiredService<IDbSession>().ShouldNotBeNull();
+    }
+
+    private sealed class StubConnectionFactory : IConnectionFactory
+    {
+        public bool HasReplica => false;
+        public IDbConnection Create(ConnectionRole role = ConnectionRole.Primary) => new RecordingConnection();
     }
 
     private sealed class CountingInterceptor : ISqlInterceptor

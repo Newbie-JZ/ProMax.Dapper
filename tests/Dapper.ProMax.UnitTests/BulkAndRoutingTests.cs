@@ -80,27 +80,24 @@ public class BulkAndRoutingTests
     [Fact]
     public void 未配置副本时路由回落主库()
     {
-        var options = new DapperExtensionsOptions();
-        options.ConnectionStrings.Primary = "Server=localhost;Database=edu;";
-        var factory = new ConnectionFactory(
-            Options.Create(options), new SlowQueryOptions(), new SerilogSlowQuerySink());
-        var router = new ConnectionRouter(factory);
-
+        var router = new ConnectionRouter(new StubFactory(hasReplica: false));
         router.Resolve(new CommandSpec("SELECT 1", PreferReplica: true)).ShouldBe(ConnectionRole.Primary);
-        factory.CreateMySql(ConnectionRole.Replica).ConnectionString.ShouldBe(options.ConnectionStrings.Primary);
     }
 
     [Fact]
     public void 配置副本后只读命令路由到副本()
     {
-        var options = new DapperExtensionsOptions();
-        options.ConnectionStrings.Primary = "Server=primary;Database=edu;";
-        options.ConnectionStrings.Replica = "Server=replica;Database=edu;";
-        var factory = new ConnectionFactory(
-            Options.Create(options), new SlowQueryOptions(), new SerilogSlowQuerySink());
-        var router = new ConnectionRouter(factory);
-
+        var router = new ConnectionRouter(new StubFactory(hasReplica: true));
         router.Resolve(new CommandSpec("SELECT 1", PreferReplica: true)).ShouldBe(ConnectionRole.Replica);
-        factory.HasReplica.ShouldBeTrue();
+        router.Resolve(new CommandSpec("SELECT 1", PreferReplica: false)).ShouldBe(ConnectionRole.Primary);
+    }
+
+    private sealed class StubFactory : IConnectionFactory
+    {
+        private readonly bool _hasReplica;
+        public StubFactory(bool hasReplica) => _hasReplica = hasReplica;
+        public bool HasReplica => _hasReplica;
+        public System.Data.IDbConnection Create(ConnectionRole role = ConnectionRole.Primary) =>
+            new RecordingConnection();
     }
 }

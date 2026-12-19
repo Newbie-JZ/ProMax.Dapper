@@ -1,20 +1,31 @@
 using System.Collections.Concurrent;
 using Dapper.ProMax.Abstractions;
-using Microsoft.Extensions.Caching.Memory;
 
 namespace Dapper.ProMax.Caching;
 
 /// <summary>
-/// 进程内查询缓存：IMemoryCache + 标签索引 + TTL 抖动防击穿。
+/// 进程内查询缓存：零第三方依赖的 ConcurrentDictionary 实现，
+/// 支持绝对过期、TTL 抖动防击穿、标签索引失效。
 /// </summary>
 public sealed class MemoryQueryCache : IQueryCache
 {
-    private readonly IMemoryCache _cache;
+    private sealed record Entry(object? Value, DateTimeOffset ExpiresAt);
+
+    private readonly ConcurrentDictionary<string, Entry> _entries = new();
     private readonly ConcurrentDictionary<string, ConcurrentDictionary<string, byte>> _tags = new();
 
     /// <summary>创建内存缓存。</summary>
-    /// <param name="cache">Microsoft 内存缓存实例。</param>
-    public MemoryQueryCache(IMemoryCache cache) => _cache = cache ?? throw new ArgumentNullException(nameof(cache));
+    public MemoryQueryCache()
+    {
+    }
+
+    /// <summary>
+    /// 兼容旧构造签名：忽略传入的 Microsoft 缓存实例，本实现自持存储。
+    /// </summary>
+    /// <param name="ignored">保留参数以兼容既有调用方。</param>
+    public MemoryQueryCache(object? ignored) : this()
+    {
+    }
 
     /// <inheritdoc />
     public async Task<T?> GetOrCreateAsync<T>(
@@ -27,15 +38,18 @@ public sealed class MemoryQueryCache : IQueryCache
         ArgumentNullException.ThrowIfNull(spec);
         if (spec.Bypass) return await factory(ct).ConfigureAwait(false);
 
-        RegisterTags(key, spec.Tags);
-        var value = await _cache.GetOrCreateAsync(key, async entry =>
+        if (TryGetFresh(key, out var value))
         {
-            var seconds = Math.Max(1, spec.Seconds);
-            var jitter = 0.9 + Random.Shared.NextDouble() * 0.2;
-            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(seconds * jitter);
-            return await factory(ct).ConfigureAwait(false);
-        }).ConfigureAwait(false);
-        return value;
+            return value is T typed ? typed : default;
+        }
+
+        var created = await factory(ct).ConfigureAwait(false);
+        var seconds = Math.Max(1, spec.Seconds);
+        var jitter = 0.9 + Random.Shared.NextDouble() * 0.2;
+        var expiresAt = DateTimeOffset.UtcNow.AddSeconds(seconds * jitter);
+        _entries[key] = new Entry(created, expiresAt);
+        RegisterTags(key, spec.Tags);
+        return created;
     }
 
     /// <inheritdoc />
@@ -43,9 +57,24 @@ public sealed class MemoryQueryCache : IQueryCache
     {
         if (_tags.TryRemove(tag, out var keys))
         {
-            foreach (var key in keys.Keys) _cache.Remove(key);
+            foreach (var key in keys.Keys) _entries.TryRemove(key, out _);
         }
         return Task.CompletedTask;
+    }
+
+    private bool TryGetFresh(string key, out object? value)
+    {
+        if (_entries.TryGetValue(key, out var entry))
+        {
+            if (entry.ExpiresAt > DateTimeOffset.UtcNow)
+            {
+                value = entry.Value;
+                return true;
+            }
+            _entries.TryRemove(key, out _);
+        }
+        value = null;
+        return false;
     }
 
     private void RegisterTags(string key, string[]? tags)

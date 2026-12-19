@@ -32,7 +32,7 @@ public static class PostgreSqlServiceCollectionExtensions
         if (configurePostgreSql is not null) services.Configure(configurePostgreSql);
 
         services.Replace(ServiceDescriptor.Singleton<IDbDialect>(PostgreSqlDialect.Instance));
-        services.Replace(ServiceDescriptor.Singleton<IConnectionFactory, PostgreSqlConnectionFactory>());
+        services.TryAddSingleton<IConnectionFactory, PostgreSqlConnectionFactory>();
         services.Replace(ServiceDescriptor.Scoped<IBulkExecutor, PostgreSqlOptimizedBulkExecutor>());
         return services;
     }

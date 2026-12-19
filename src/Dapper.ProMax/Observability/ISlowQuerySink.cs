@@ -1,5 +1,3 @@
-using Serilog;
-
 namespace Dapper.ProMax.Observability;
 
 /// <summary>

@@ -50,7 +50,7 @@ public class PostgreSqlProviderTests
         options.ConnectionStrings.Primary = "Host=localhost;Database=edu;Pooling=false;";
         var tuning = new PostgreSqlProviderOptions();
         var factory = new PostgreSqlConnectionFactory(
-            Options.Create(options), Options.Create(tuning), new SlowQueryOptions(), new SerilogSlowQuerySink());
+            Options.Create(options), Options.Create(tuning), new SlowQueryOptions(), new TraceSlowQuerySink());
 
         var tuned = factory.Tune(options.ConnectionStrings.Primary);
         var builder = new NpgsqlConnectionStringBuilder(tuned);

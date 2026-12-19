@@ -1,7 +1,7 @@
 using System.Data;
 using System.Data.Common;
+using System.Diagnostics;
 using Dapper.ProMax.Abstractions;
-using Serilog;
 
 namespace Dapper.ProMax.Session;
 
@@ -93,7 +93,7 @@ public sealed class UnitOfWorkScope : IUnitOfWorkScope
         }
         catch (Exception ex)
         {
-            Log.Logger.Warning(ex, "Dapper.ProMax 作用域释放时自动回滚失败");
+            Trace.TraceWarning($"Dapper.ProMax 作用域释放时自动回滚失败：{ex.Message}");
         }
         await _frame.Session.DisposeAsync().ConfigureAwait(false);
     }
@@ -124,7 +124,7 @@ public sealed class UnitOfWorkScope : IUnitOfWorkScope
             catch (Exception ex)
             {
                 // 提交已成功：副作用失败只记日志，不把业务结果翻成失败。
-                Log.Logger.Warning(ex, "Dapper.ProMax 提交后回调执行失败");
+                Trace.TraceWarning($"Dapper.ProMax 提交后回调执行失败：{ex.Message}");
             }
         }
         _frame.AfterCommit.Clear();

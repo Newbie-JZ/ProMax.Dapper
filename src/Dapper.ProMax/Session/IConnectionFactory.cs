@@ -1,9 +1,5 @@
 using System.Data;
 using Dapper.ProMax.Abstractions;
-using Dapper.ProMax.DependencyInjection;
-using Dapper.ProMax.Observability;
-using Microsoft.Extensions.Options;
-using MySqlConnector;
 
 namespace Dapper.ProMax.Session;
 

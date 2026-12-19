@@ -1,6 +1,5 @@
 using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Caching;
-using Microsoft.Extensions.Caching.Memory;
 using Shouldly;
 using Xunit;
 
@@ -40,7 +39,7 @@ public class CacheTests
     [Fact]
     public async Task 内存缓存命中后不再调用工厂且标签失效生效()
     {
-        var cache = new MemoryQueryCache(new MemoryCache(new MemoryCacheOptions()));
+        var cache = new MemoryQueryCache();
         var calls = 0;
         var spec = new CacheSpec(60, new[] { "users" });
 
@@ -62,7 +61,7 @@ public class CacheTests
     [Fact]
     public async Task 失效器把真正删除推迟到提交后()
     {
-        var cache = new MemoryQueryCache(new MemoryCache(new MemoryCacheOptions()));
+        var cache = new MemoryQueryCache();
         var uow = new FakeUnitOfWork();
         var invalidator = new CacheInvalidator(cache, uow);
         var spec = new CacheSpec(60, new[] { "tag" });

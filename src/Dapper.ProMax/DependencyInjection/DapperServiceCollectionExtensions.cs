@@ -7,7 +7,6 @@ using Dapper.ProMax.Mapping;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
 using Dapper.ProMax.Transactions;
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
@@ -36,8 +35,7 @@ public static class DapperServiceCollectionExtensions
                 "Dapper.ProMax：ConnectionStrings.Primary 必填")
             .ValidateOnStart();
 
-        services.AddMemoryCache();
-        services.TryAddSingleton<ISlowQuerySink, SerilogSlowQuerySink>();
+        services.TryAddSingleton<ISlowQuerySink, TraceSlowQuerySink>();
         services.AddSingleton(sp =>
         {
             var settings = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value.SlowQuery;
@@ -52,7 +50,7 @@ public static class DapperServiceCollectionExtensions
 
         // 默认 MySQL 方言；专项 Provider 通过 Replace 覆盖为 SQLite 等实现。
         services.TryAddSingleton<IDbDialect>(MySqlDialect.Instance);
-        services.TryAddSingleton<IConnectionFactory, ConnectionFactory>();
+        // 连接工厂由数据库专项 Provider 注册（主库不依赖任何具体驱动）。
         services.TryAddSingleton<IConnectionRouter, ConnectionRouter>();
         services.TryAddSingleton<IEntityMetadataProvider, ReflectionMetadataProvider>();
         services.TryAddSingleton<IRetryPolicy>(sp =>
@@ -63,9 +61,8 @@ public static class DapperServiceCollectionExtensions
                 : new NoRetryPolicy();
         });
 
-        // 主库默认内存缓存；Redis 等共享缓存由 Dapper.ProMax.Redis 等 Provider 通过 Replace 覆盖。
-        services.TryAddSingleton<IQueryCache>(sp =>
-            new MemoryQueryCache(sp.GetRequiredService<IMemoryCache>()));
+        // 主库默认零依赖内存缓存；Redis 等共享缓存由对应 Provider 通过 Replace 覆盖。
+        services.TryAddSingleton<IQueryCache, MemoryQueryCache>();
 
         // MS DI 只提供 IEnumerable<T>，不会自动提供 IReadOnlyList<T>；UnitOfWork 与 DbSession 共用同一份快照。
         services.TryAddScoped<IReadOnlyList<ISqlInterceptor>>(

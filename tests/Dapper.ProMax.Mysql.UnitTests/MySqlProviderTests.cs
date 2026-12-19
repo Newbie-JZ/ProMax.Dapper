@@ -43,7 +43,7 @@ public class MySqlProviderTests
         options.ConnectionStrings.Primary = "Server=localhost;Database=edu;Pooling=false;";
         var tuning = new MySqlProviderOptions();
         var factory = new MySqlConnectionFactory(
-            Options.Create(options), Options.Create(tuning), new SlowQueryOptions(), new SerilogSlowQuerySink());
+            Options.Create(options), Options.Create(tuning), new SlowQueryOptions(), new TraceSlowQuerySink());
 
         var tuned = factory.Tune(options.ConnectionStrings.Primary);
         var builder = new MySqlConnectionStringBuilder(tuned);

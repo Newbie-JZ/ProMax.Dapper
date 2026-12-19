@@ -4,8 +4,6 @@ using Dapper.ProMax.Caching;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
 using Dapper.ProMax.Transactions;
-using Microsoft.Extensions.Caching.Memory;
-using MySqlConnector;
 using Shouldly;
 using Xunit;
 
@@ -53,7 +51,7 @@ public class UnitOfWorkTests
     [Fact]
     public async Task 不同TTL规格的缓存键各自命中且不抛异常()
     {
-        var cache = new MemoryQueryCache(new MemoryCache(new MemoryCacheOptions()));
+        var cache = new MemoryQueryCache();
         var calls = 0;
         Task<int> Factory(CancellationToken ct)
         {
@@ -73,7 +71,7 @@ public class UnitOfWorkTests
     {
         var factory = new StubConnectionFactory();
         IConnectionRouter router = new StubRouter();
-        IQueryCache cache = new MemoryQueryCache(new MemoryCache(new MemoryCacheOptions()));
+        IQueryCache cache = new MemoryQueryCache();
         IDbSession fallback = new FakeSession();
         return new UnitOfWork(
             factory, router, new NoRetryPolicy(), cache, Array.Empty<ISqlInterceptor>(),
@@ -85,8 +83,6 @@ public class UnitOfWorkTests
         private readonly IDbConnection _connection = new RecordingConnection();
         public bool HasReplica => false;
         public IDbConnection Create(ConnectionRole role = ConnectionRole.Primary) => _connection;
-        public MySqlConnection CreateMySql(ConnectionRole role = ConnectionRole.Primary) =>
-            throw new NotSupportedException();
     }
 
     private sealed class StubRouter : IConnectionRouter

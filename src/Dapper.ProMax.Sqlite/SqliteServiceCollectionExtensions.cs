@@ -36,7 +36,7 @@ public static class SqliteServiceCollectionExtensions
         if (configureSqlite is not null) services.Configure(configureSqlite);
 
         services.Replace(ServiceDescriptor.Singleton<IDbDialect>(SqliteDialect.Instance));
-        services.Replace(ServiceDescriptor.Singleton<IConnectionFactory, SqliteConnectionFactory>());
+        services.TryAddSingleton<IConnectionFactory, SqliteConnectionFactory>();
         services.Replace(ServiceDescriptor.Scoped<IBulkExecutor, SqliteOptimizedBulkExecutor>());
 
         // 用户未显式配置重试时，提供 SQLite 忙冲突专用的整单元重试；
