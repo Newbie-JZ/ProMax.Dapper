@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Dapper.ProMax/Dapper.ProMax.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Dapper.ProMax.UnitTests/Dapper.ProMax.UnitTests.csproj" />
+    <Project Path="tests/Dapper.ProMax.IntegrationTests/Dapper.ProMax.IntegrationTests.csproj" />
+  </Folder>
+</Solution>

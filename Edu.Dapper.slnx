@@ -1,9 +1,0 @@
-<Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Edu.Dapper/Edu.Dapper.csproj" />
-  </Folder>
-  <Folder Name="/tests/">
-    <Project Path="tests/Edu.Dapper.UnitTests/Edu.Dapper.UnitTests.csproj" />
-    <Project Path="tests/Edu.Dapper.IntegrationTests/Edu.Dapper.IntegrationTests.csproj" />
-  </Folder>
-</Solution>
