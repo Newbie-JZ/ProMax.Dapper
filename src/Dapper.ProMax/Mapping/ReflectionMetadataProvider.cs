@@ -52,12 +52,15 @@ public sealed partial class ReflectionMetadataProvider : IEntityMetadataProvider
                              ?? ToSnakeCase(property.Name);
             var key = property.GetCustomAttribute<KeyAttribute>(inherit: true);
             var explicitKey = property.GetCustomAttribute<ExplicitKeyAttribute>(inherit: true);
-            var isKey = key is not null || explicitKey is not null;
+            var autoIncrement = property.GetCustomAttribute<AutoIncrementAttribute>(inherit: true);
+            var isKey = key is not null || explicitKey is not null || autoIncrement is not null;
+            // [AutoIncrement] 显式标记自增；否则沿用 [Key(IsIdentity=true)] 语义；[ExplicitKey] 永非自增。
+            var isIdentity = autoIncrement is not null || (key?.IsIdentity ?? false);
             columns.Add(new ColumnMetadata(
                 property,
                 columnName,
                 isKey,
-                key?.IsIdentity ?? false,
+                isIdentity,
                 property.GetCustomAttribute<ComputedAttribute>(inherit: true) is not null));
         }
         return new EntityMetadata(table, columns);

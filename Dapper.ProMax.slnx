@@ -5,6 +5,7 @@
     <Project Path="src/Dapper.ProMax.Sqlite/Dapper.ProMax.Sqlite.csproj" />
     <Project Path="src/Dapper.ProMax.PostgreSql/Dapper.ProMax.PostgreSql.csproj" />
     <Project Path="src/Dapper.ProMax.Redis/Dapper.ProMax.Redis.csproj" />
+    <Project Path="src/Dapper.ProMax.Sharding/Dapper.ProMax.Sharding.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Dapper.ProMax.UnitTests/Dapper.ProMax.UnitTests.csproj" />
@@ -13,5 +14,6 @@
     <Project Path="tests/Dapper.ProMax.Sqlite.UnitTests/Dapper.ProMax.Sqlite.UnitTests.csproj" />
     <Project Path="tests/Dapper.ProMax.PostgreSql.UnitTests/Dapper.ProMax.PostgreSql.UnitTests.csproj" />
     <Project Path="tests/Dapper.ProMax.Redis.UnitTests/Dapper.ProMax.Redis.UnitTests.csproj" />
+    <Project Path="tests/Dapper.ProMax.Sharding.UnitTests/Dapper.ProMax.Sharding.UnitTests.csproj" />
   </Folder>
 </Solution>

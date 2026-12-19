@@ -3,6 +3,7 @@ using Dapper.ProMax.Bulk;
 using Dapper.ProMax.Caching;
 using Dapper.ProMax.Crud;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Ids;
 using Dapper.ProMax.Mapping;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
@@ -53,6 +54,7 @@ public static class DapperServiceCollectionExtensions
         // 连接工厂由数据库专项 Provider 注册（主库不依赖任何具体驱动）。
         services.TryAddSingleton<IConnectionRouter, ConnectionRouter>();
         services.TryAddSingleton<IEntityMetadataProvider, ReflectionMetadataProvider>();
+        services.TryAddSingleton<ISnowflakeIdGenerator>(_ => new SnowflakeIdGenerator(new SnowflakeOptions()));
         services.TryAddSingleton<IRetryPolicy>(sp =>
         {
             var retry = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value.Retry;

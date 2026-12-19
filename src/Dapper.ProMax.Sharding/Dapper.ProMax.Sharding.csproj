@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Dapper.ProMax.Sharding</RootNamespace>
+    <AssemblyName>Dapper.ProMax.Sharding</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackageId>Dapper.ProMax.Sharding</PackageId>
+    <Description>分库分表 Provider：分片键提取、取模/范围路由、逻辑表到物理表解析、数据源路由。零第三方依赖。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Dapper.ProMax/Dapper.ProMax.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

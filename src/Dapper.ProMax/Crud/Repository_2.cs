@@ -55,6 +55,7 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
     public async Task<TKey> InsertAsync(T entity, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entity);
+        AuditFields.OnInsert(entity);
         var (sql, parameters) = SqlBuilder.BuildInsert(_metadata, entity, _dialect);
         await _session.ExecuteAsync(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
 
@@ -72,6 +73,7 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
     public async Task<int> UpdateAsync(T entity, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(entity);
+        AuditFields.OnUpdate(entity);
         var (sql, parameters) = SqlBuilder.BuildUpdate(_metadata, entity, _dialect);
         return await _session.ExecuteAsync(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
     }
