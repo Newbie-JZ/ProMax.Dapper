@@ -28,13 +28,14 @@ public class TransactionInterceptor : DispatchProxy
     {
         if (targetMethod is null) throw new InvalidOperationException("DispatchProxy 未提供方法元数据。");
 
-        var cacheScope = FindCacheableAttribute(targetMethod) is { } cacheAttribute
+        var cacheAttribute = InterceptorReflectionCache.Cacheable(targetMethod, _target.GetType());
+        var cacheScope = cacheAttribute is not null
             ? CacheableContext.Enter(cacheAttribute.ToSpec())
             : null;
 
         try
         {
-            var attribute = FindAttribute(targetMethod);
+            var attribute = InterceptorReflectionCache.Transaction(targetMethod, _target.GetType());
             if (attribute is null)
             {
                 // 无事务：仅包装缓存上下文的释放。
@@ -79,32 +80,6 @@ public class TransactionInterceptor : DispatchProxy
             cacheScope?.Dispose();
             throw;
         }
-    }
-
-    private TransactionalAttribute? FindAttribute(MethodInfo method)
-    {
-        var attribute = method.GetCustomAttribute<TransactionalAttribute>(inherit: true);
-        if (attribute is not null) return attribute;
-        foreach (var candidate in _target.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (candidate.Name != method.Name) continue;
-            attribute = candidate.GetCustomAttribute<TransactionalAttribute>(inherit: true);
-            if (attribute is not null) return attribute;
-        }
-        return null;
-    }
-
-    private CacheableAttribute? FindCacheableAttribute(MethodInfo method)
-    {
-        var attribute = method.GetCustomAttribute<CacheableAttribute>(inherit: true);
-        if (attribute is not null) return attribute;
-        foreach (var candidate in _target.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (candidate.Name != method.Name) continue;
-            attribute = candidate.GetCustomAttribute<CacheableAttribute>(inherit: true);
-            if (attribute is not null) return attribute;
-        }
-        return null;
     }
 
     private object? InvokeTarget(MethodInfo method, object?[]? args)
