@@ -4,6 +4,7 @@ using System.Diagnostics;
 using Dapper;
 using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Caching;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.Observability;
 
 namespace Dapper.ProMax.Session;
@@ -21,6 +22,7 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     private readonly IQueryCache? _cache;
     private readonly IReadOnlyList<ISqlInterceptor> _interceptors;
     private readonly SlowQueryOptions _slowOptions;
+    private readonly ISqlGuard? _guard;
     private readonly bool _ownsConnection;
     private readonly bool _ownsTransaction;
     private bool _forcePrimaryOnce;
@@ -36,6 +38,7 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     /// <param name="slowOptions">慢查询选项。</param>
     /// <param name="ownsConnection">是否由本会话释放连接。</param>
     /// <param name="ownsTransaction">是否由本会话释放事务。</param>
+    /// <param name="guard">SQL 安全门禁；可为空。</param>
     public DbSession(
         IDbConnection connection,
         IDbTransaction? transaction,
@@ -45,7 +48,8 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
         IReadOnlyList<ISqlInterceptor> interceptors,
         SlowQueryOptions slowOptions,
         bool ownsConnection = true,
-        bool ownsTransaction = false)
+        bool ownsTransaction = false,
+        ISqlGuard? guard = null)
     {
         _connection = connection;
         _transaction = transaction;
@@ -55,6 +59,7 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
         _cache = cache;
         _interceptors = interceptors;
         _slowOptions = slowOptions;
+        _guard = guard;
         _ownsConnection = ownsConnection;
         _ownsTransaction = ownsTransaction;
     }
@@ -111,6 +116,7 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     public async Task<int> ExecuteAsync(CommandSpec cmd, CancellationToken ct = default)
     {
         ThrowIfDisposed();
+        _guard?.Validate(cmd);
         return await InterceptAsync(cmd, async () =>
         {
             var (connection, temporary, transaction) = await AcquireAsync(cmd, ct).ConfigureAwait(false);
@@ -130,6 +136,7 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     public async Task<TResult> ExecuteScalarAsync<TResult>(CommandSpec cmd, CancellationToken ct = default)
     {
         ThrowIfDisposed();
+        _guard?.Validate(cmd);
         return await InterceptAsync<TResult>(cmd, async () =>
         {
             var (connection, temporary, transaction) = await AcquireAsync(cmd, ct).ConfigureAwait(false);

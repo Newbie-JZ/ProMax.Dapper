@@ -13,13 +13,30 @@ public sealed class ColumnMetadata
     /// <param name="isKey">是否主键。</param>
     /// <param name="isIdentity">是否自增。</param>
     /// <param name="isComputed">是否计算列。</param>
-    public ColumnMetadata(PropertyInfo property, string columnName, bool isKey, bool isIdentity, bool isComputed)
+    /// <param name="isVersion">是否乐观锁版本列。</param>
+    /// <param name="isTenantId">是否租户标识列。</param>
+    /// <param name="isSoftDelete">是否逻辑删除标记列。</param>
+    /// <param name="writePolicy">写入策略。</param>
+    public ColumnMetadata(
+        PropertyInfo property,
+        string columnName,
+        bool isKey,
+        bool isIdentity,
+        bool isComputed,
+        bool isVersion = false,
+        bool isTenantId = false,
+        bool isSoftDelete = false,
+        WritePolicy writePolicy = WritePolicy.Always)
     {
         Property = property;
         ColumnName = columnName;
         IsKey = isKey;
         IsIdentity = isIdentity;
         IsComputed = isComputed;
+        IsVersion = isVersion;
+        IsTenantId = isTenantId;
+        IsSoftDelete = isSoftDelete;
+        WritePolicy = writePolicy;
     }
 
     /// <summary>CLR 属性名。</summary>
@@ -42,4 +59,16 @@ public sealed class ColumnMetadata
 
     /// <summary>是否计算列（不进写列清单）。</summary>
     public bool IsComputed { get; }
+
+    /// <summary>是否乐观锁版本列。</summary>
+    public bool IsVersion { get; }
+
+    /// <summary>是否租户标识列。</summary>
+    public bool IsTenantId { get; }
+
+    /// <summary>是否逻辑删除标记列。</summary>
+    public bool IsSoftDelete { get; }
+
+    /// <summary>写入策略。</summary>
+    public WritePolicy WritePolicy { get; }
 }

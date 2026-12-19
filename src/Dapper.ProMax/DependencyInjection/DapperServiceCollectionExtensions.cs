@@ -3,6 +3,7 @@ using Dapper.ProMax.Bulk;
 using Dapper.ProMax.Caching;
 using Dapper.ProMax.Crud;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.Ids;
 using Dapper.ProMax.Mapping;
 using Dapper.ProMax.Observability;
@@ -55,6 +56,9 @@ public static class DapperServiceCollectionExtensions
         services.TryAddSingleton<IConnectionRouter, ConnectionRouter>();
         services.TryAddSingleton<IEntityMetadataProvider, ReflectionMetadataProvider>();
         services.TryAddSingleton<ISnowflakeIdGenerator>(_ => new SnowflakeIdGenerator(new SnowflakeOptions()));
+        services.TryAddSingleton(sp => new EntityQueryPolicy(sp.GetService<ITenantProvider>()));
+        services.AddOptions<SqlGuardOptions>();
+        services.TryAddSingleton<ISqlGuard, SqlGuard>();
         services.TryAddSingleton<IRetryPolicy>(sp =>
         {
             var retry = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value.Retry;
@@ -80,7 +84,8 @@ public static class DapperServiceCollectionExtensions
             var cache = sp.GetRequiredService<IQueryCache>();
             var interceptors = sp.GetRequiredService<IReadOnlyList<ISqlInterceptor>>();
             var slow = sp.GetRequiredService<SlowQueryOptions>();
-            return new DbSession(factory.Create(), null, factory, router, cache, interceptors, slow);
+            var guard = sp.GetRequiredService<ISqlGuard>();
+            return new DbSession(factory.Create(), null, factory, router, cache, interceptors, slow, guard: guard);
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();

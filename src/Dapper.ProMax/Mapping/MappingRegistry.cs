@@ -31,7 +31,7 @@ public static class MappingRegistry
             throw new InvalidOperationException($"实体 {typeof(T).Name} 缺少主键：请标记 [Key] 或 [ExplicitKey]。");
         }
         if (Registered.ContainsKey(type)) return;
-        SqlMapper.SetTypeMap(type, new ConventionTypeMap(provider.Get<T>()));
+        SqlMapper.SetTypeMap(type, new ConventionTypeMap(provider.Get<T>(), type));
         Registered[type] = true;
     }
 

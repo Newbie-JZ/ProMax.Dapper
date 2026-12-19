@@ -20,7 +20,9 @@ public static class SqlBuilder
         EntityMetadata metadata, object entity, IDbDialect? dialect = null)
     {
         var d = dialect ?? MySqlDialect.Instance;
-        var columns = metadata.WritableColumns;
+        var columns = metadata.WritableColumns
+            .Where(c => !ShouldSkip(c, c.Property.GetValue(entity)))
+            .ToList();
         var parameters = new DynamicParameters();
         foreach (var column in columns)
         {
@@ -80,7 +82,9 @@ public static class SqlBuilder
     {
         var d = dialect ?? MySqlDialect.Instance;
         var key = metadata.PrimaryKey ?? throw new InvalidOperationException($"{metadata.TableName} 缺少主键，无法更新。");
-        var columns = metadata.WritableColumns.Where(c => !c.IsKey).ToList();
+        var columns = metadata.WritableColumns
+            .Where(c => !c.IsKey && !ShouldSkip(c, c.Property.GetValue(entity)))
+            .ToList();
         var parameters = new DynamicParameters();
         foreach (var column in columns)
         {
@@ -90,6 +94,37 @@ public static class SqlBuilder
         var sql = $"UPDATE {d.Quote(metadata.TableName)} SET " +
                   string.Join(", ", columns.Select(c => $"{d.Quote(c.ColumnName)} = @{c.ColumnName}")) +
                   $" WHERE {d.Quote(key.ColumnName)} = @Key";
+        return (sql, parameters);
+    }
+
+    /// <summary>
+    /// 生成带乐观锁的更新语句：版本列 SET +1，WHERE 以旧版本作为条件。
+    /// </summary>
+    /// <param name="metadata">实体元数据。</param>
+    /// <param name="entity">实体实例。</param>
+    /// <param name="dialect">数据库方言；为空用 MySQL。</param>
+    /// <returns>SQL 与参数对象。</returns>
+    /// <exception cref="InvalidOperationException">实体无主键或无版本列时抛出。</exception>
+    public static (string Sql, object Parameters) BuildUpdateWithVersion(
+        EntityMetadata metadata, object entity, IDbDialect? dialect = null)
+    {
+        var d = dialect ?? MySqlDialect.Instance;
+        var key = metadata.PrimaryKey ?? throw new InvalidOperationException($"{metadata.TableName} 缺少主键。");
+        var version = metadata.VersionKey
+            ?? throw new InvalidOperationException($"{metadata.TableName} 无版本列，无法使用乐观锁。");
+        var columns = metadata.WritableColumns.Where(c => !c.IsKey && !c.IsVersion).ToList();
+        var parameters = new DynamicParameters();
+        foreach (var column in columns)
+        {
+            parameters.Add(column.ColumnName, column.Property.GetValue(entity));
+        }
+        parameters.Add("Key", key.Property.GetValue(entity));
+        parameters.Add("__version_old", version.Property.GetValue(entity));
+        var sets = columns.Select(c => $"{d.Quote(c.ColumnName)} = @{c.ColumnName}").ToList();
+        sets.Add($"{d.Quote(version.ColumnName)} = {d.Quote(version.ColumnName)} + 1");
+        var sql = $"UPDATE {d.Quote(metadata.TableName)} SET {string.Join(", ", sets)} " +
+                  $"WHERE {d.Quote(key.ColumnName)} = @Key " +
+                  $"AND {d.Quote(version.ColumnName)} = @__version_old";
         return (sql, parameters);
     }
 
@@ -158,4 +193,16 @@ public static class SqlBuilder
 
     private static string BuildSelect(EntityMetadata metadata, IDbDialect d) =>
         $"SELECT {string.Join(", ", metadata.Columns.Select(c => d.Quote(c.ColumnName)))} FROM {d.Quote(metadata.TableName)}";
+
+    private static bool ShouldSkip(ColumnMetadata column, object? value)
+    {
+        if (column.WritePolicy == WritePolicy.Always) return false;
+        if (value is null) return true;
+        if (column.WritePolicy == WritePolicy.IgnoreDefault)
+        {
+            var defaultOfType = column.ClrType.IsValueType ? Activator.CreateInstance(column.ClrType) : null;
+            return Equals(value, defaultOfType);
+        }
+        return false;
+    }
 }

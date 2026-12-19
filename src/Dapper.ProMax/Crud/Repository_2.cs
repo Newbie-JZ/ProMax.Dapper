@@ -15,18 +15,25 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
     private readonly IDbSession _session;
     private readonly EntityMetadata _metadata;
     private readonly IDbDialect _dialect;
+    private readonly EntityQueryPolicy _policy;
 
     /// <summary>创建仓储。</summary>
     /// <param name="session">当前会话。</param>
     /// <param name="metadataProvider">元数据提供者。</param>
     /// <param name="dialect">数据库方言；为空用 MySQL。</param>
+    /// <param name="policy">查询策略（逻辑删除/租户过滤）；为空不过滤。</param>
     /// <exception cref="InvalidOperationException">实体无主键时抛出。</exception>
-    public Repository(IDbSession session, IEntityMetadataProvider metadataProvider, IDbDialect? dialect = null)
+    public Repository(
+        IDbSession session,
+        IEntityMetadataProvider metadataProvider,
+        IDbDialect? dialect = null,
+        EntityQueryPolicy? policy = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(metadataProvider);
         _session = session;
         _dialect = dialect ?? MySqlDialect.Instance;
+        _policy = policy ?? new EntityQueryPolicy();
         _metadata = metadataProvider.Get<T>();
         MappingRegistry.Register<T>(metadataProvider);
         if (_metadata.PrimaryKey is null)
@@ -41,14 +48,16 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
         var (sql, raw) = SqlBuilder.BuildGet(_metadata, _dialect);
         var parameters = (DynamicParameters)raw;
         parameters.Add("Key", id);
-        return await _session.QueryFirstOrDefaultAsync<T>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (filtered, finalParams) = _policy.ApplyFilter(sql, _metadata, _dialect, parameters);
+        return await _session.QueryFirstOrDefaultAsync<T>(new CommandSpec(filtered, finalParams), ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<T>> GetAllAsync(CancellationToken ct = default)
     {
         var (sql, parameters) = SqlBuilder.BuildGetAll(_metadata, _dialect);
-        return await _session.QueryAsync<T>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (filtered, finalParams) = _policy.ApplyFilter(sql, _metadata, _dialect, parameters);
+        return await _session.QueryAsync<T>(new CommandSpec(filtered, finalParams), ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -74,6 +83,18 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
     {
         ArgumentNullException.ThrowIfNull(entity);
         AuditFields.OnUpdate(entity);
+        if (_metadata.VersionKey is not null)
+        {
+            var (versionSql, versionParams) = SqlBuilder.BuildUpdateWithVersion(_metadata, entity, _dialect);
+            var affected = await _session.ExecuteAsync(new CommandSpec(versionSql, versionParams), ct)
+                .ConfigureAwait(false);
+            if (affected == 0) throw new OptimisticConcurrencyException(typeof(T).Name);
+            // 同步内存版本，便于调用方后续更新。
+            var version = _metadata.VersionKey;
+            var current = Convert.ToInt64(version.Property.GetValue(entity));
+            version.Property.SetValue(entity, Convert.ChangeType(current + 1, version.Property.PropertyType));
+            return affected;
+        }
         var (sql, parameters) = SqlBuilder.BuildUpdate(_metadata, entity, _dialect);
         return await _session.ExecuteAsync(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
     }
@@ -81,6 +102,11 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
     /// <inheritdoc />
     public async Task<int> DeleteAsync(TKey id, CancellationToken ct = default)
     {
+        if (_policy.HasSoftDelete(_metadata))
+        {
+            var (softSql, softParams) = _policy.BuildSoftDelete(_metadata, _dialect, id!);
+            return await _session.ExecuteAsync(new CommandSpec(softSql, softParams), ct).ConfigureAwait(false);
+        }
         var (sql, raw) = SqlBuilder.BuildDelete(_metadata, _dialect);
         var parameters = (DynamicParameters)raw;
         parameters.Add("Key", id);
@@ -93,7 +119,8 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
         var (sql, raw) = SqlBuilder.BuildExists(_metadata, _dialect);
         var parameters = (DynamicParameters)raw;
         parameters.Add("Key", id);
-        var count = await _session.ExecuteScalarAsync<int>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (filtered, finalParams) = _policy.ApplyFilter(sql, _metadata, _dialect, parameters);
+        var count = await _session.ExecuteScalarAsync<int>(new CommandSpec(filtered, finalParams), ct).ConfigureAwait(false);
         return count > 0;
     }
 }

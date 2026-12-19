@@ -15,8 +15,13 @@ public sealed class Repository<T> : Repository<T, object>, IRepository<T> where 
     /// <param name="session">当前会话。</param>
     /// <param name="metadataProvider">元数据提供者。</param>
     /// <param name="dialect">数据库方言；为空用 MySQL。</param>
-    public Repository(IDbSession session, IEntityMetadataProvider metadataProvider, IDbDialect? dialect = null)
-        : base(session, metadataProvider, dialect)
+    /// <param name="policy">查询策略；为空不过滤。</param>
+    public Repository(
+        IDbSession session,
+        IEntityMetadataProvider metadataProvider,
+        IDbDialect? dialect = null,
+        EntityQueryPolicy? policy = null)
+        : base(session, metadataProvider, dialect, policy)
     {
     }
 }

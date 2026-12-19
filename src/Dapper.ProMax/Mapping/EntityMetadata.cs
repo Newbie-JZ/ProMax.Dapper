@@ -40,6 +40,15 @@ public sealed class EntityMetadata
     /// <summary>自增主键列。</summary>
     public ColumnMetadata? IdentityKey { get; }
 
+    /// <summary>乐观锁版本列。</summary>
+    public ColumnMetadata? VersionKey => Columns.FirstOrDefault(c => c.IsVersion);
+
+    /// <summary>租户标识列。</summary>
+    public ColumnMetadata? TenantKey => Columns.FirstOrDefault(c => c.IsTenantId);
+
+    /// <summary>逻辑删除标记列。</summary>
+    public ColumnMetadata? SoftDeleteKey => Columns.FirstOrDefault(c => c.IsSoftDelete);
+
     /// <summary>可写列：排除计算列与自增主键。</summary>
     public IReadOnlyList<ColumnMetadata> WritableColumns => Columns
         .Where(c => !c.IsComputed && !(c.IsKey && c.IsIdentity))

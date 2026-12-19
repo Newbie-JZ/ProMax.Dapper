@@ -61,7 +61,11 @@ public sealed partial class ReflectionMetadataProvider : IEntityMetadataProvider
                 columnName,
                 isKey,
                 isIdentity,
-                property.GetCustomAttribute<ComputedAttribute>(inherit: true) is not null));
+                property.GetCustomAttribute<ComputedAttribute>(inherit: true) is not null,
+                property.GetCustomAttribute<VersionAttribute>(inherit: true) is not null,
+                property.GetCustomAttribute<TenantIdAttribute>(inherit: true) is not null,
+                property.GetCustomAttribute<SoftDeleteAttribute>(inherit: true) is not null,
+                property.GetCustomAttribute<WritePolicyAttribute>(inherit: true)?.Policy ?? WritePolicy.Always));
         }
         return new EntityMetadata(table, columns);
     }

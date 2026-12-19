@@ -60,7 +60,7 @@ public class MappingTests
     public void 类型映射按列名反查成员()
     {
         var metadata = _provider.Get<UserEntity>();
-        var map = new ConventionTypeMap(metadata);
+        var map = new ConventionTypeMap(metadata, typeof(UserEntity));
 
         map.GetMember("login_count")!.Property!.Name.ShouldBe("LoginCount");
         map.GetMember("not_exist").ShouldBeNull();

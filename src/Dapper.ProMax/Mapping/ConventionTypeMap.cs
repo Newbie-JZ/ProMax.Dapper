@@ -9,13 +9,21 @@ namespace Dapper.ProMax.Mapping;
 public sealed class ConventionTypeMap : SqlMapper.ITypeMap
 {
     private readonly EntityMetadata _metadata;
+    private readonly Type _clrType;
 
     /// <summary>创建类型映射。</summary>
     /// <param name="metadata">实体元数据。</param>
-    public ConventionTypeMap(EntityMetadata metadata) => _metadata = metadata;
+    /// <param name="clrType">实体 CLR 类型。</param>
+    public ConventionTypeMap(EntityMetadata metadata, Type clrType)
+    {
+        _metadata = metadata;
+        _clrType = clrType;
+    }
 
     /// <inheritdoc />
-    public ConstructorInfo? FindConstructor(string[] names, Type[] types) => null;
+    /// <remarks>返回无参构造，避免 Dapper 要求列名签名匹配的构造器。</remarks>
+    public ConstructorInfo? FindConstructor(string[] names, Type[] types) =>
+        _clrType.GetConstructor(Type.EmptyTypes);
 
     /// <inheritdoc />
     public ConstructorInfo? FindExplicitConstructor() => null;

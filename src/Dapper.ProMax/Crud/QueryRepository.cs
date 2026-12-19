@@ -15,17 +15,23 @@ public sealed class QueryRepository<T> : IQueryRepository<T> where T : class
     private readonly IDbSession _session;
     private readonly EntityMetadata _metadata;
     private readonly IDbDialect _dialect;
+    private readonly EntityQueryPolicy _policy;
 
     /// <summary>创建查询仓储。</summary>
     /// <param name="session">当前会话。</param>
     /// <param name="metadataProvider">元数据提供者。</param>
     /// <param name="dialect">方言；为空用 MySQL。</param>
+    /// <param name="policy">查询策略（逻辑删除/租户过滤）；为空不过滤。</param>
     public QueryRepository(
-        IDbSession session, IEntityMetadataProvider metadataProvider, IDbDialect? dialect = null)
+        IDbSession session,
+        IEntityMetadataProvider metadataProvider,
+        IDbDialect? dialect = null,
+        EntityQueryPolicy? policy = null)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         ArgumentNullException.ThrowIfNull(metadataProvider);
         _dialect = dialect ?? MySqlDialect.Instance;
+        _policy = policy ?? new EntityQueryPolicy();
         _metadata = metadataProvider.Get<T>();
     }
 
@@ -35,7 +41,8 @@ public sealed class QueryRepository<T> : IQueryRepository<T> where T : class
     {
         var (where, parameters) = PredicateCompiler.Compile(predicate, _metadata, _dialect);
         var sql = $"{BuildSelect()} WHERE {where}";
-        return await _session.QueryAsync<T>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (filtered, finalParams) = _policy.ApplyFilter(sql, _metadata, _dialect, parameters);
+        return await _session.QueryAsync<T>(new CommandSpec(filtered, finalParams), ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -43,7 +50,8 @@ public sealed class QueryRepository<T> : IQueryRepository<T> where T : class
     {
         var (where, parameters) = PredicateCompiler.Compile(predicate, _metadata, _dialect);
         var sql = $"SELECT COUNT(*) FROM {_dialect.Quote(_metadata.TableName)} WHERE {where}";
-        return await _session.ExecuteScalarAsync<long>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (filtered, finalParams) = _policy.ApplyFilter(sql, _metadata, _dialect, parameters);
+        return await _session.ExecuteScalarAsync<long>(new CommandSpec(filtered, finalParams), ct).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -51,14 +59,19 @@ public sealed class QueryRepository<T> : IQueryRepository<T> where T : class
         PageSpec page, QueryPredicate<T>? predicate = null, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(page);
-        var (where, parameters) = PredicateCompiler.Compile(predicate, _metadata, _dialect);
         var table = _dialect.Quote(_metadata.TableName);
 
-        var total = await _session.ExecuteScalarAsync<long>(
-            new CommandSpec($"SELECT COUNT(*) FROM {table} WHERE {where}", parameters), ct).ConfigureAwait(false);
+        // total 与 items 各自独立编译谓词，避免共享 DynamicParameters 造成参数名重复。
+        var (totalWhere, totalParams) = PredicateCompiler.Compile(predicate, _metadata, _dialect);
+        var (totalSql, totalFinal) = _policy.ApplyFilter(
+            $"SELECT COUNT(*) FROM {table} WHERE {totalWhere}", _metadata, _dialect, totalParams);
+        var total = await _session.ExecuteScalarAsync<long>(new CommandSpec(totalSql, totalFinal), ct).ConfigureAwait(false);
 
-        var sql = $"{BuildSelect()} WHERE {where} {_dialect.BuildOffsetLimit(page.Offset, page.Take)}";
-        var items = await _session.QueryAsync<T>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (where, parameters) = PredicateCompiler.Compile(predicate, _metadata, _dialect);
+        var (pageSql, pageSqlParams) = _policy.ApplyFilter(
+            $"{BuildSelect()} WHERE {where} {_dialect.BuildOffsetLimit(page.Offset, page.Take)}",
+            _metadata, _dialect, parameters);
+        var items = await _session.QueryAsync<T>(new CommandSpec(pageSql, pageSqlParams), ct).ConfigureAwait(false);
         return new PageResult<T>(items, total, Math.Max(1, page.Page), page.Take);
     }
 
@@ -87,7 +100,8 @@ public sealed class QueryRepository<T> : IQueryRepository<T> where T : class
         var quotedColumn = _dialect.Quote(column.ColumnName);
         var sql = $"{BuildSelect()} WHERE {where} " +
                   _dialect.BuildKeysetOrderLimit(quotedColumn, cursor.Descending, cursor.EffectiveTake);
-        var items = await _session.QueryAsync<T>(new CommandSpec(sql, parameters), ct).ConfigureAwait(false);
+        var (filtered, finalParams) = _policy.ApplyFilter(sql, _metadata, _dialect, parameters);
+        var items = await _session.QueryAsync<T>(new CommandSpec(filtered, finalParams), ct).ConfigureAwait(false);
         return new PageResult<T>(items, null, 0, cursor.EffectiveTake);
     }
 
