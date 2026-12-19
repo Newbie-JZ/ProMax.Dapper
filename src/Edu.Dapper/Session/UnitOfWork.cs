@@ -1,0 +1,167 @@
+using Edu.Dapper.Abstractions;
+using Edu.Dapper.Caching;
+using Edu.Dapper.Observability;
+using Edu.Dapper.Transactions;
+
+namespace Edu.Dapper.Session;
+
+/// <summary>
+/// 工作单元实现：AsyncLocal 环境上下文 + 保存点 + 整单元重试 + 提交后回调。
+/// </summary>
+public sealed class UnitOfWork : IUnitOfWork
+{
+    private readonly IConnectionFactory _factory;
+    private readonly IConnectionRouter _router;
+    private readonly IRetryPolicy _retry;
+    private readonly IQueryCache? _cache;
+    private readonly IReadOnlyList<ISqlInterceptor> _interceptors;
+    private readonly SlowQueryOptions _slowOptions;
+    private readonly IDbSession _fallbackSession;
+
+    /// <summary>创建工作单元。</summary>
+    /// <param name="factory">连接工厂。</param>
+    /// <param name="router">连接路由器。</param>
+    /// <param name="retry">整单元重试策略。</param>
+    /// <param name="cache">查询缓存。</param>
+    /// <param name="interceptors">SQL 拦截器。</param>
+    /// <param name="slowOptions">慢查询选项。</param>
+    /// <param name="fallbackSession">无环境事务时使用的非事务会话。</param>
+    public UnitOfWork(
+        IConnectionFactory factory,
+        IConnectionRouter router,
+        IRetryPolicy retry,
+        IQueryCache? cache,
+        IReadOnlyList<ISqlInterceptor> interceptors,
+        SlowQueryOptions slowOptions,
+        IDbSession fallbackSession)
+    {
+        _factory = factory;
+        _router = router;
+        _retry = retry;
+        _cache = cache;
+        _interceptors = interceptors;
+        _slowOptions = slowOptions;
+        _fallbackSession = fallbackSession;
+    }
+
+    /// <inheritdoc />
+    public IDbSession Current => AmbientSessionContext.Current?.Session ?? _fallbackSession;
+
+    /// <inheritdoc />
+    public IUnitOfWorkScope Begin(TransactionOptions? options = null)
+    {
+        var option = options ?? new TransactionOptions();
+        var ambient = AmbientSessionContext.Current;
+        var action = PropagationResolver.Resolve(option.Propagation, ambient is not null);
+
+        switch (action)
+        {
+            case PropagationAction.Reject:
+                throw new InvalidOperationException(
+                    $"传播行为 {option.Propagation} 与当前事务状态不兼容（hasAmbient={ambient is not null}）。");
+
+            case PropagationAction.StartNew:
+                return StartNewScope(option.IsolationLevel, ambient);
+
+            case PropagationAction.Join when ambient is not null && ambient.Session.HasAmbientTransaction:
+            case PropagationAction.Nested:
+            {
+                if (ambient is null) throw new InvalidOperationException("Nested 传播要求存在环境事务。");
+                var name = ambient.Savepoints.Push();
+                var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
+                AmbientSessionContext.Current = frame;
+                return new UnitOfWorkScope(frame, isRoot: false, savepointName: name, restoreFrame: ambient);
+            }
+
+            case PropagationAction.Join when ambient is not null:
+            {
+                // 外层帧无事务：共享会话，不建保存点；回调交回外层。
+                var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
+                AmbientSessionContext.Current = frame;
+                return new UnitOfWorkScope(frame, isRoot: false, savepointName: null, restoreFrame: ambient);
+            }
+
+            case PropagationAction.Suspend:
+            case PropagationAction.Skip:
+            {
+                var connection = _factory.Create();
+                var session = new DbSession(
+                    connection, null, _factory, _router, _cache, _interceptors, _slowOptions,
+                    ownsConnection: true, ownsTransaction: false);
+                var frame = new SessionFrame(session, new SavepointStack(connection, null), null);
+                AmbientSessionContext.Current = frame;
+                return new UnitOfWorkScope(
+                    frame, isRoot: true, savepointName: null,
+                    restoreFrame: action == PropagationAction.Suspend ? ambient : null);
+            }
+
+            default:
+                throw new InvalidOperationException($"无法处理传播动作 {action}。");
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<TResult> InTransactionAsync<TResult>(
+        Func<Task<TResult>> work, TransactionOptions? options = null, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        var option = options ?? new TransactionOptions();
+        using var timeoutSource = option.Timeout is { } timeout && timeout > TimeSpan.Zero
+            ? CancellationTokenSource.CreateLinkedTokenSource(ct)
+            : null;
+        if (timeoutSource is not null && option.Timeout is { } configured)
+        {
+            timeoutSource.CancelAfter(configured);
+        }
+        var effectiveToken = timeoutSource?.Token ?? ct;
+
+        return await _retry.ExecuteAsync(async () =>
+        {
+            var scope = Begin(option);
+            try
+            {
+                var result = await work().ConfigureAwait(false);
+                await scope.CommitAsync(effectiveToken).ConfigureAwait(false);
+                return result;
+            }
+            catch
+            {
+                await scope.RollbackAsync(CancellationToken.None).ConfigureAwait(false);
+                throw;
+            }
+            finally
+            {
+                await scope.DisposeAsync().ConfigureAwait(false);
+            }
+        }, effectiveToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public async Task AfterCommitAsync(Func<CancellationToken, Task> callback, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(callback);
+        var frame = AmbientSessionContext.Current;
+        if (frame is null)
+        {
+            await callback(ct).ConfigureAwait(false);
+            return;
+        }
+        frame.AfterCommit.Add(callback);
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _fallbackSession.DisposeAsync();
+
+    private IUnitOfWorkScope StartNewScope(System.Data.IsolationLevel isolationLevel, SessionFrame? suspended)
+    {
+        var connection = _factory.Create();
+        connection.Open();
+        var transaction = connection.BeginTransaction(isolationLevel);
+        var session = new DbSession(
+            connection, transaction, _factory, _router, _cache, _interceptors, _slowOptions,
+            ownsConnection: true, ownsTransaction: true);
+        var frame = new SessionFrame(session, new SavepointStack(connection, transaction), null);
+        AmbientSessionContext.Current = frame;
+        return new UnitOfWorkScope(frame, isRoot: true, savepointName: null, restoreFrame: suspended);
+    }
+}

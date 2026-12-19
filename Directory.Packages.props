@@ -1,0 +1,27 @@
+<Project>
+  <!-- 独立仓库中央版本锁（技术方案 §6.1）：取值从 onlineEducation/build/Directory.Packages.props 复制，
+       仅保留本库实际使用的包；build/version-parity.ps1 负责跨仓漂移检测。 -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
+  </PropertyGroup>
+  <ItemGroup Label="运行时：全部为已锁版本，零新增第三方运行时依赖">
+    <PackageVersion Include="Dapper" Version="2.1.66" />
+    <PackageVersion Include="MySqlConnector" Version="2.6.2" />
+    <PackageVersion Include="StackExchange.Redis" Version="2.8.16" />
+    <PackageVersion Include="Serilog" Version="4.3.0" />
+    <!-- 微软第一方：方案 §6.1 要求为 Caching.Memory 补一条显式中央版本锁。 -->
+    <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup Label="测试（禁 FluentAssertions>=8 / MediatR>=12 / AutoMapper>=13）">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageVersion Include="xunit" Version="2.9.2" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <PackageVersion Include="coverlet.collector" Version="6.0.2" />
+    <PackageVersion Include="Shouldly" Version="4.2.1" />
+    <PackageVersion Include="Testcontainers.MySql" Version="4.3.0" />
+    <PackageVersion Include="Testcontainers.Redis" Version="4.3.0" />
+  </ItemGroup>
+</Project>
