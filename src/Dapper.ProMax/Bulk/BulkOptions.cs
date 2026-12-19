@@ -1,31 +1,5 @@
 namespace Dapper.ProMax.Bulk;
 
-/// <summary>批量写入路径。</summary>
-public enum BulkStrategy
-{
-    /// <summary>参数化多值 INSERT（中小批量，可回读自增 ID）。</summary>
-    MultiValueInsert,
-
-    /// <summary>MySqlBulkLoader / LOAD DATA LOCAL INFILE（大批量纯插入）。</summary>
-    LoadData
-}
-
-/// <summary>批量冲突处理策略。</summary>
-public enum BulkConflictOption
-{
-    /// <summary>不处理冲突（重复键报错）。</summary>
-    None,
-
-    /// <summary>ON DUPLICATE KEY UPDATE（幂等 Upsert）。</summary>
-    Upsert,
-
-    /// <summary>按主键更新指定列。</summary>
-    Update,
-
-    /// <summary>按主键删除。</summary>
-    Delete
-}
-
 /// <summary>
 /// 批量选项：每次调用可覆盖注册默认值。
 /// </summary>

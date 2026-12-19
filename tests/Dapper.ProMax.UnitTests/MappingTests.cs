@@ -5,35 +5,6 @@ using Xunit;
 
 namespace Dapper.ProMax.UnitTests;
 
-[Table("edu_user")]
-public sealed class UserEntity
-{
-    [Key]
-    public long Id { get; set; }
-
-    [Column("user_name")]
-    public string Name { get; set; } = string.Empty;
-
-    public int LoginCount { get; set; }
-
-    [Computed]
-    public string DisplayName { get; set; } = string.Empty;
-}
-
-public sealed class NoKeyEntity
-{
-    public int Value { get; set; }
-}
-
-public sealed class DuplicateColumnEntity
-{
-    [Column("same")]
-    public int First { get; set; }
-
-    [Column("same")]
-    public int Second { get; set; }
-}
-
 public class MappingTests
 {
     private readonly ReflectionMetadataProvider _provider = new();

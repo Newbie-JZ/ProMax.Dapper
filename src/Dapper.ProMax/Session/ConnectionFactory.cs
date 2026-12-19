@@ -8,33 +8,6 @@ using MySqlConnector;
 namespace Dapper.ProMax.Session;
 
 /// <summary>
-/// 连接工厂：按角色创建连接，未配置副本时回落主库（D11）。
-/// </summary>
-public interface IConnectionFactory
-{
-    /// <summary>是否配置了只读副本。</summary>
-    bool HasReplica { get; }
-
-    /// <summary>按角色创建连接（慢查询开启时返回装饰后的连接）。</summary>
-    /// <param name="role">连接角色。</param>
-    /// <returns>未打开的连接。</returns>
-    IDbConnection Create(ConnectionRole role = ConnectionRole.Primary);
-}
-
-/// <summary>
-/// 显式路由：按命令标记与配置决定角色，未配副本时回落主库。
-/// </summary>
-internal sealed class ConnectionRouter : IConnectionRouter
-{
-    private readonly IConnectionFactory _factory;
-
-    public ConnectionRouter(IConnectionFactory factory) => _factory = factory;
-
-    public ConnectionRole Resolve(CommandSpec cmd) =>
-        cmd.PreferReplica && _factory.HasReplica ? ConnectionRole.Replica : ConnectionRole.Primary;
-}
-
-/// <summary>
 /// 基于 MySqlConnector 的连接工厂实现。
 /// </summary>
 public sealed class ConnectionFactory : IConnectionFactory
