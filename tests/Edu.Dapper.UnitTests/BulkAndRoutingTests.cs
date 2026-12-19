@@ -48,6 +48,58 @@ public class BulkAndRoutingTests
     }
 
     [Fact]
+    public async Task Upsert走暂存表合并并在finally删除()
+    {
+        var session = new FakeSession();
+        var provider = new ReflectionMetadataProvider();
+        var executor = new MySqlBulkExecutor(
+            session, provider, new BulkDefaultsOptions { BatchSize = 500 }, new StagingTableManager(session));
+        var rows = new[] { new UserEntity { Id = 1, Name = "a", LoginCount = 1 } };
+
+        await executor.BulkUpsertAsync(rows);
+
+        // 暂存表 DDL 走物理连接（不过会话拦截器），DML 走会话；两条路径合起来构成完整时序。
+        var raw = (RecordingConnection)session.Connection;
+        raw.Statements[0].ShouldStartWith("CREATE TEMPORARY TABLE `edu_stg_");
+        session.Commands[0].Sql.ShouldContain("INSERT INTO `edu_stg_");
+        session.Commands[1].Sql.ShouldContain("ON DUPLICATE KEY UPDATE");
+        raw.Statements.Last().ShouldStartWith("DROP TEMPORARY TABLE IF EXISTS `edu_stg_");
+    }
+
+    [Fact]
+    public async Task Upsert合并失败后暂存表仍被删除且无残留写入()
+    {
+        var session = new FakeSession { ThrowOnExecuteIndex = 1 };
+        var provider = new ReflectionMetadataProvider();
+        var executor = new MySqlBulkExecutor(
+            session, provider, new BulkDefaultsOptions { BatchSize = 500 }, new StagingTableManager(session));
+        var rows = new[] { new UserEntity { Id = 1, Name = "a", LoginCount = 1 } };
+
+        await Should.ThrowAsync<InvalidOperationException>(() => executor.BulkUpsertAsync(rows));
+
+        var raw = (RecordingConnection)session.Connection;
+        raw.Statements.Last().ShouldStartWith("DROP TEMPORARY TABLE IF EXISTS `edu_stg_");
+        session.Commands.Count(c => c.Sql.Contains("ON DUPLICATE KEY UPDATE", StringComparison.Ordinal)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task 批量更新只写指定列()
+    {
+        var session = new FakeSession();
+        var provider = new ReflectionMetadataProvider();
+        var executor = new MySqlBulkExecutor(
+            session, provider, new BulkDefaultsOptions { BatchSize = 500 }, new StagingTableManager(session));
+        var rows = new[] { new UserEntity { Id = 1, Name = "a", LoginCount = 1 } };
+
+        await executor.BulkUpdateAsync(rows, new[] { "LoginCount", "display_name" });
+
+        var merge = session.Commands.Last(c => c.Sql.StartsWith("UPDATE `edu_user`", StringComparison.Ordinal));
+        merge.Sql.ShouldContain("`login_count`");
+        merge.Sql.ShouldNotContain("display_name");
+        merge.Sql.ShouldNotContain("`user_name`");
+    }
+
+    [Fact]
     public void 未配置副本时路由回落主库()
     {
         var options = new DapperExtensionsOptions();

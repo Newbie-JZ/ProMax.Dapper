@@ -82,6 +82,8 @@ internal sealed class FakeParameterCollection : List<object>, IDataParameterColl
 internal sealed class FakeSession : IDbSession, ISessionConnectionAccessor
 {
     public List<CommandSpec> Commands { get; } = new();
+    /// <summary>ExecuteAsync 调用序号（从 0 起）等于该值时抛异常，用于验证 finally 清理。</summary>
+    public int ThrowOnExecuteIndex { get; set; } = -1;
     public IDbConnection Connection { get; } = new RecordingConnection();
     public IDbTransaction? Transaction => null;
     public void ForcePrimaryOnce() { }
@@ -99,7 +101,12 @@ internal sealed class FakeSession : IDbSession, ISessionConnectionAccessor
     }
     public Task<int> ExecuteAsync(CommandSpec cmd, CancellationToken ct = default)
     {
+        var index = Commands.Count;
         Commands.Add(cmd);
+        if (index == ThrowOnExecuteIndex)
+        {
+            throw new InvalidOperationException("injected failure");
+        }
         return Task.FromResult(ExecuteResult);
     }
     public Task<TResult> ExecuteScalarAsync<TResult>(CommandSpec cmd, CancellationToken ct = default)

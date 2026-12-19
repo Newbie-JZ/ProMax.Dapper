@@ -13,6 +13,7 @@ public interface ITransactionalService
     Task OkVoidTaskAsync();
     Task FailVoidTaskAsync();
     ValueTask OkValueTaskAsync();
+    ValueTask FailValueTaskVoidAsync();
     ValueTask<int> OkValueTaskIntAsync();
     ValueTask<int> FailValueTaskAsync();
     string SyncOk();
@@ -46,6 +47,13 @@ public sealed class TransactionalService : ITransactionalService
 
     [Transactional]
     public async ValueTask OkValueTaskAsync() => await Task.Yield();
+
+    [Transactional]
+    public async ValueTask FailValueTaskVoidAsync()
+    {
+        await Task.Yield();
+        throw new InvalidOperationException("void-valuetask-fail");
+    }
 
     [Transactional]
     public async ValueTask<int> OkValueTaskIntAsync()
@@ -126,8 +134,22 @@ public class TransactionInterceptorTests
         (await proxy.OkValueTaskIntAsync()).ShouldBe(7);
         uow.Scopes[0].Commits.ShouldBe(1);
 
-        await Should.ThrowAsync<InvalidOperationException>(async () => await proxy.FailValueTaskAsync());
+        await Should.ThrowAsync<InvalidOperationException>(async () => await proxy.FailValueTaskVoidAsync());
         uow.Scopes[1].Rollbacks.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task ValueTask四组合完成提交回滚判定()
+    {
+        var (proxy, uow) = CreateProxy();
+        await proxy.OkVoidTaskAsync();
+        uow.Scopes[0].Commits.ShouldBe(1);
+        await Should.ThrowAsync<InvalidOperationException>(async () => await proxy.FailVoidTaskAsync());
+        uow.Scopes[1].Rollbacks.ShouldBe(1);
+        (await proxy.OkTaskAsync()).ShouldBe(42);
+        uow.Scopes[2].Commits.ShouldBe(1);
+        await Should.ThrowAsync<InvalidOperationException>(() => proxy.FailTaskAsync());
+        uow.Scopes[3].Rollbacks.ShouldBe(1);
     }
 
     [Fact]

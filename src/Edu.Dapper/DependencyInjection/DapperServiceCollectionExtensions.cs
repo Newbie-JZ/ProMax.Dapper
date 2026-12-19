@@ -84,12 +84,19 @@ public static class DapperServiceCollectionExtensions
             return new RedisQueryCache(multiplexer);
         });
 
+        // MS DI 只提供 IEnumerable<T>，不会自动提供 IReadOnlyList<T>；UnitOfWork 与 DbSession 共用同一份快照。
+        services.TryAddScoped<IReadOnlyList<ISqlInterceptor>>(
+            sp => sp.GetServices<ISqlInterceptor>().ToList());
+        // BulkDefaultsOptions 是 DapperExtensionsOptions.Bulk 的投影，容器必须显式注册。
+        services.TryAddSingleton(sp =>
+            sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value.Bulk);
+
         services.AddScoped<IDbSession>(sp =>
         {
             var factory = sp.GetRequiredService<IConnectionFactory>();
             var router = sp.GetRequiredService<IConnectionRouter>();
             var cache = sp.GetRequiredService<IQueryCache>();
-            var interceptors = sp.GetServices<ISqlInterceptor>().ToList();
+            var interceptors = sp.GetRequiredService<IReadOnlyList<ISqlInterceptor>>();
             var slow = sp.GetRequiredService<SlowQueryOptions>();
             return new DbSession(factory.Create(), null, factory, router, cache, interceptors, slow);
         });

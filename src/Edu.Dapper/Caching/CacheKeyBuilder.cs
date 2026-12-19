@@ -45,9 +45,12 @@ public static class CacheKeyBuilder
             }
             case System.Collections.IDictionary dictionary:
             {
-                foreach (DictionaryEntry entry in dictionary
-                             .Cast<DictionaryEntry>()
-                             .OrderBy(e => Convert.ToString(e.Key, CultureInfo.InvariantCulture), StringComparer.Ordinal))
+                // 必须走 IDictionary.GetEnumerator()：泛型 Dictionary<TKey,TValue> 的 IEnumerable<T>
+                // 产出的是 KeyValuePair，Cast<DictionaryEntry>() 会抛 InvalidCastException。
+                var entries = new List<DictionaryEntry>();
+                foreach (DictionaryEntry entry in dictionary) entries.Add(entry);
+                foreach (var entry in entries.OrderBy(
+                             e => Convert.ToString(e.Key, CultureInfo.InvariantCulture), StringComparer.Ordinal))
                 {
                     builder.Append(Convert.ToString(entry.Key, CultureInfo.InvariantCulture)).Append('=')
                         .Append(Format(entry.Value)).Append('\u001E');

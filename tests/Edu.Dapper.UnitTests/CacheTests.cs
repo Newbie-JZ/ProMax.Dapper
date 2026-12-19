@@ -21,6 +21,23 @@ public class CacheTests
     }
 
     [Fact]
+    public void 泛型Dictionary参数不再抛InvalidCastException()
+    {
+        var byDictionary = CacheKeyBuilder.Build(new CommandSpec(
+            "SELECT * FROM t WHERE id = @id", new Dictionary<string, object> { ["id"] = 1 }));
+        var byAnonymous = CacheKeyBuilder.Build(new CommandSpec(
+            "SELECT * FROM t WHERE id = @id", new { id = 1 }));
+        var reordered = CacheKeyBuilder.Build(new CommandSpec(
+            "SELECT * FROM t WHERE id = @id AND name = @name",
+            new Dictionary<string, object> { ["name"] = "n", ["id"] = 1 }));
+
+        byDictionary.ShouldBe(byAnonymous, "同 SQL 同参数值时字典与匿名对象应产生同一键");
+        reordered.ShouldStartWith("edu:dapper:");
+        Should.NotThrow(() => CacheKeyBuilder.Build(new CommandSpec(
+            "SELECT 1", new Dictionary<string, object>())));
+    }
+
+    [Fact]
     public async Task 内存缓存命中后不再调用工厂且标签失效生效()
     {
         var cache = new MemoryQueryCache(new MemoryCache(new MemoryCacheOptions()));

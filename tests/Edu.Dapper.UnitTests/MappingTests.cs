@@ -64,6 +64,28 @@ public class MappingTests
     }
 
     [Fact]
+    public void 插入语句排除计算列与自增主键并按重命名列取值()
+    {
+        var metadata = _provider.Get<UserEntity>();
+        var (sql, raw) = SqlBuilder.BuildInsert(metadata, new UserEntity
+        {
+            Id = 9,
+            Name = "renamed",
+            LoginCount = 3,
+            DisplayName = "computed"
+        });
+
+        sql.ShouldContain("`user_name`");
+        sql.ShouldContain("`login_count`");
+        sql.ShouldNotContain("display_name");
+        sql.ShouldNotContain("`id`");
+        var parameters = (global::Dapper.DynamicParameters)raw;
+        parameters.Get<string>("user_name").ShouldBe("renamed");
+        metadata.FindByColumnName("user_name")!.MemberName.ShouldBe("Name");
+        metadata.FindByMemberName("Name")!.ColumnName.ShouldBe("user_name");
+    }
+
+    [Fact]
     public void 类型映射按列名反查成员()
     {
         var metadata = _provider.Get<UserEntity>();

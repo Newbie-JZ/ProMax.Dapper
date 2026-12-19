@@ -10,11 +10,17 @@ public class PropagationAndRetryTests
     [Theory]
     [InlineData(Propagation.Required, false, PropagationAction.StartNew)]
     [InlineData(Propagation.Required, true, PropagationAction.Join)]
+    [InlineData(Propagation.RequiresNew, false, PropagationAction.StartNew)]
     [InlineData(Propagation.RequiresNew, true, PropagationAction.StartNew)]
     [InlineData(Propagation.Supports, false, PropagationAction.Skip)]
+    [InlineData(Propagation.Supports, true, PropagationAction.Join)]
+    [InlineData(Propagation.NotSupported, false, PropagationAction.Skip)]
     [InlineData(Propagation.NotSupported, true, PropagationAction.Suspend)]
     [InlineData(Propagation.Mandatory, false, PropagationAction.Reject)]
+    [InlineData(Propagation.Mandatory, true, PropagationAction.Join)]
+    [InlineData(Propagation.Never, false, PropagationAction.Skip)]
     [InlineData(Propagation.Never, true, PropagationAction.Reject)]
+    [InlineData(Propagation.Nested, false, PropagationAction.Reject)]
     [InlineData(Propagation.Nested, true, PropagationAction.Nested)]
     public void 传播行为按环境事务正确解析(
         Propagation propagation, bool hasAmbient, PropagationAction expected)
