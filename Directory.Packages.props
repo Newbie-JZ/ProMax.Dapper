@@ -9,7 +9,6 @@
     <PackageVersion Include="Dapper" Version="2.1.66" />
     <PackageVersion Include="MySqlConnector" Version="2.6.2" />
     <PackageVersion Include="StackExchange.Redis" Version="2.8.16" />
-    <PackageVersion Include="Serilog" Version="4.3.0" />
     <!-- 微软第一方：方案 §6.1 要求为 Caching.Memory 补一条显式中央版本锁。 -->
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.16" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />

@@ -31,6 +31,25 @@ public interface IDbDialect
     /// <returns>带行数限制的 SQL。</returns>
     string BuildLimit(string sql, int take);
 
+    /// <summary>
+    /// 生成偏移分页后缀（MySQL / SQLite / PostgreSQL 通用）。
+    /// </summary>
+    /// <param name="offset">跳过行数。</param>
+    /// <param name="take">取行数。</param>
+    /// <returns>分页 SQL 后缀。</returns>
+    string BuildOffsetLimit(int offset, int take) =>
+        $"LIMIT {Math.Max(1, take)} OFFSET {Math.Max(0, offset)}";
+
+    /// <summary>
+    /// 生成键集分页的 ORDER BY + LIMIT 后缀（游标条件由调用方并入 WHERE）。
+    /// </summary>
+    /// <param name="quotedColumn">已引用的排序列。</param>
+    /// <param name="descending">是否降序。</param>
+    /// <param name="take">取行数。</param>
+    /// <returns>排序与行数限制后缀。</returns>
+    string BuildKeysetOrderLimit(string quotedColumn, bool descending, int take) =>
+        $"ORDER BY {quotedColumn} {(descending ? "DESC" : "ASC")} LIMIT {Math.Max(1, take)}";
+
     /// <summary>生成「从来源结果集写入并冲突更新」语句。</summary>
     /// <param name="table">目标表。</param>
     /// <param name="columns">写入列。</param>

@@ -88,6 +88,7 @@ public static class DapperServiceCollectionExtensions
         services.AddScoped<ICacheInvalidator, CacheInvalidator>();
         services.AddScoped(typeof(IRepository<,>), typeof(Repository<,>));
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
+        services.AddScoped(typeof(IQueryRepository<>), typeof(QueryRepository<>));
         return services;
     }
 }

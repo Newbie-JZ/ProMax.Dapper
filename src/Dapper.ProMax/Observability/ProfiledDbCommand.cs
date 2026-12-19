@@ -6,7 +6,7 @@ using System.Diagnostics;
 namespace Dapper.ProMax.Observability;
 
 /// <summary>
-/// 命令装饰器：拦截 Execute* 与异步方法，超过阈值 Serilog 结构化输出。
+/// 命令装饰器：拦截 Execute* 与异步方法，超过阈值输出慢查询观测。
 /// </summary>
 public sealed class ProfiledDbCommand : DbCommand
 {

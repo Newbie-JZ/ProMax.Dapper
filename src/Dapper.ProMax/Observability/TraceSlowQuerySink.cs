@@ -4,7 +4,7 @@ namespace Dapper.ProMax.Observability;
 
 /// <summary>
 /// 无依赖的默认慢查询输出：写入 <see cref="Trace"/>（调试监听器可捕获）。
-/// 需要结构化日志时由 Dapper.ProMax.Serilog Provider 覆盖为 Serilog 实现。
+/// 需要结构化日志时由宿主注入自定义 ISlowQuerySink 实现。
 /// </summary>
 public sealed class TraceSlowQuerySink : ISlowQuerySink
 {

@@ -9,6 +9,6 @@ public sealed class SlowQuerySettings
     /// <summary>阈值（毫秒），默认 200。</summary>
     public int ThresholdMs { get; set; } = 200;
 
-    /// <summary>Serilog 结构化事件名。</summary>
+    /// <summary>慢查询事件名（供自定义 Sink 使用）。</summary>
     public string EventName { get; set; } = "SlowQueryDetected";
 }

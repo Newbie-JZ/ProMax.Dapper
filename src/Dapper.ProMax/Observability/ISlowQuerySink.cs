@@ -1,7 +1,7 @@
 namespace Dapper.ProMax.Observability;
 
 /// <summary>
-/// 慢查询观测输出口（默认 Serilog 结构化日志）。
+/// 慢查询观测输出口（默认 Trace 输出，可替换为自定义实现）。
 /// </summary>
 public interface ISlowQuerySink
 {
