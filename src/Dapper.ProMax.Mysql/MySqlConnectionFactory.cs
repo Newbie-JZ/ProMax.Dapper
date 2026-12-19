@@ -1,7 +1,6 @@
 using System.Data;
 using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.DependencyInjection;
-using Dapper.ProMax.Dialects;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
 using Microsoft.Extensions.Options;
@@ -10,15 +9,12 @@ using MySqlConnector;
 namespace Dapper.ProMax.Mysql;
 
 /// <summary>
-/// MySQL 专项连接工厂：在主库连接路由基础上，补全推荐连接串参数（连接池 / 用户变量 / 字符集等）。
-/// 用户连接串中已显式给出的键不被覆盖。
+/// MySQL 专项连接工厂：继承基类获得连接串选择与慢查询装饰，
+/// 并补全推荐连接串参数（连接池 / 用户变量 / 字符集等）。
 /// </summary>
-public sealed class MySqlConnectionFactory : IConnectionFactory
+public sealed class MySqlConnectionFactory : ConnectionFactoryBase
 {
-    private readonly IOptions<DapperExtensionsOptions> _options;
     private readonly IOptions<MySqlProviderOptions> _tuning;
-    private readonly SlowQueryOptions _slowOptions;
-    private readonly ISlowQuerySink _sink;
 
     /// <summary>创建连接工厂。</summary>
     /// <param name="options">注册选项。</param>
@@ -30,43 +26,20 @@ public sealed class MySqlConnectionFactory : IConnectionFactory
         IOptions<MySqlProviderOptions> tuning,
         SlowQueryOptions slowOptions,
         ISlowQuerySink sink)
-    {
-        _options = options;
-        _tuning = tuning;
-        _slowOptions = slowOptions;
-        _sink = sink;
-    }
+        : base(options, slowOptions, sink, "Dapper.ProMax.Mysql") => _tuning = tuning;
+
+    /// <summary>创建原始 MySQL 连接（批量 LOAD DATA 需要具体类型）。</summary>
+    /// <param name="role">连接角色。</param>
+    /// <returns>未打开的 MySQL 连接。</returns>
+    public MySqlConnection CreateMySql(ConnectionRole role = ConnectionRole.Primary) =>
+        new(ResolveConnectionString(role));
 
     /// <inheritdoc />
-    public bool HasReplica => _options.Value.ConnectionStrings.HasReplica();
+    protected override IDbConnection CreateRaw(ConnectionRole role, string connectionString) =>
+        new MySqlConnection(connectionString);
 
     /// <inheritdoc />
-    public IDbConnection Create(ConnectionRole role = ConnectionRole.Primary)
-    {
-        var raw = CreateMySql(role);
-        return _slowOptions.Enabled ? new ProfiledDbConnection(raw, _slowOptions, _sink) : raw;
-    }
-
-    /// <inheritdoc />
-    public MySqlConnection CreateMySql(ConnectionRole role = ConnectionRole.Primary)
-    {
-        var strings = _options.Value.ConnectionStrings;
-        var value = role == ConnectionRole.Replica && strings.HasReplica()
-            ? strings.Replica
-            : strings.Primary;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            throw new InvalidOperationException("Dapper.ProMax.Mysql 未配置主库连接串（ConnectionStrings.Primary 必填）。");
-        }
-        return new MySqlConnection(Tune(value));
-    }
-
-    /// <summary>
-    /// 对连接串补全推荐参数；已显式给出的键保持不变。
-    /// </summary>
-    /// <param name="connectionString">用户连接串。</param>
-    /// <returns>补全后的连接串。</returns>
-    public string Tune(string connectionString)
+    protected override string TuneCore(string connectionString)
     {
         var builder = new MySqlConnectionStringBuilder(connectionString);
         var t = _tuning.Value.Connection;
@@ -80,6 +53,11 @@ public sealed class MySqlConnectionFactory : IConnectionFactory
         if (t.KeepAlive > 0) SetIfAbsent(builder, "KeepAlive", t.KeepAlive);
         return builder.ConnectionString;
     }
+
+    /// <summary>对连接串补全推荐参数（公开供测试与宿主使用）。</summary>
+    /// <param name="connectionString">用户连接串。</param>
+    /// <returns>补全后的连接串。</returns>
+    public string Tune(string connectionString) => TuneCore(connectionString);
 
     private static void SetIfAbsent<T>(MySqlConnectionStringBuilder builder, string key, T value)
     {

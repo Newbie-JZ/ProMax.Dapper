@@ -9,15 +9,12 @@ using Npgsql;
 namespace Dapper.ProMax.PostgreSql;
 
 /// <summary>
-/// PostgreSQL 专项连接工厂：补全推荐连接串参数（连接池 / SSL / 应用名 / 时区），
-/// 用户连接串中已显式给出的键不被覆盖。支持主/副本角色路由。
+/// PostgreSQL 专项连接工厂：继承基类获得连接串选择与慢查询装饰，
+/// 并补全推荐连接串参数（连接池 / SSL / 应用名 / 时区）。
 /// </summary>
-public sealed class PostgreSqlConnectionFactory : IConnectionFactory
+public sealed class PostgreSqlConnectionFactory : ConnectionFactoryBase
 {
-    private readonly IOptions<DapperExtensionsOptions> _options;
     private readonly IOptions<PostgreSqlProviderOptions> _tuning;
-    private readonly SlowQueryOptions _slowOptions;
-    private readonly ISlowQuerySink _sink;
 
     /// <summary>创建连接工厂。</summary>
     /// <param name="options">注册选项。</param>
@@ -29,38 +26,17 @@ public sealed class PostgreSqlConnectionFactory : IConnectionFactory
         IOptions<PostgreSqlProviderOptions> tuning,
         SlowQueryOptions slowOptions,
         ISlowQuerySink sink)
-    {
-        _options = options;
-        _tuning = tuning;
-        _slowOptions = slowOptions;
-        _sink = sink;
-    }
-
-    /// <inheritdoc />
-    public bool HasReplica => _options.Value.ConnectionStrings.HasReplica();
-
-    /// <inheritdoc />
-    public IDbConnection Create(ConnectionRole role = ConnectionRole.Primary)
-    {
-        var raw = CreateNpgsql(role);
-        return _slowOptions.Enabled ? new ProfiledDbConnection(raw, _slowOptions, _sink) : raw;
-    }
+        : base(options, slowOptions, sink, "Dapper.ProMax.PostgreSql") => _tuning = tuning;
 
     /// <summary>创建调优后的 Npgsql 连接。</summary>
     /// <param name="role">连接角色。</param>
     /// <returns>未打开的连接。</returns>
-    public NpgsqlConnection CreateNpgsql(ConnectionRole role = ConnectionRole.Primary)
-    {
-        var strings = _options.Value.ConnectionStrings;
-        var value = role == ConnectionRole.Replica && strings.HasReplica()
-            ? strings.Replica
-            : strings.Primary;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            throw new InvalidOperationException("Dapper.ProMax.PostgreSql 未配置主库连接串（ConnectionStrings.Primary 必填）。");
-        }
-        return new NpgsqlConnection(Tune(value));
-    }
+    public NpgsqlConnection CreateNpgsql(ConnectionRole role = ConnectionRole.Primary) =>
+        new(ResolveConnectionString(role));
+
+    /// <inheritdoc />
+    protected override IDbConnection CreateRaw(ConnectionRole role, string connectionString) =>
+        new NpgsqlConnection(connectionString);
 
     /// <summary>对连接串补全推荐参数；已显式给出的键保持不变。</summary>
     /// <param name="connectionString">用户连接串。</param>
@@ -81,6 +57,9 @@ public sealed class PostgreSqlConnectionFactory : IConnectionFactory
         return builder.ConnectionString;
     }
 
+    /// <inheritdoc />
+    protected override string TuneCore(string connectionString) => Tune(connectionString);
+
     private static void SetIfAbsentRaw<T>(
         NpgsqlConnectionStringBuilder builder, string raw, string key, T value)
     {
@@ -90,10 +69,8 @@ public sealed class PostgreSqlConnectionFactory : IConnectionFactory
 
     private static bool ContainsKeyword(string connectionString, string keyword)
     {
-        // 关键字可含空格（如 "Ssl Mode"），Npgsql 也接受无空格别名（"SslMode"）。
         var compact = keyword.Replace(" ", string.Empty);
         var normalized = connectionString.Replace(" ", string.Empty);
         return normalized.Contains(compact + "=", StringComparison.OrdinalIgnoreCase);
     }
-
 }

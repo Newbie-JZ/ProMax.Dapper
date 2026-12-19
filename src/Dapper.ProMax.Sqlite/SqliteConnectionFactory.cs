@@ -12,12 +12,9 @@ namespace Dapper.ProMax.Sqlite;
 /// SQLite 专项连接工厂：创建 <see cref="SqliteConnection"/> 并在打开后应用调优 PRAGMA。
 /// SQLite 无读写副本概念，<see cref="HasReplica"/> 恒为 false；角色参数仅保留接口兼容。
 /// </summary>
-public sealed class SqliteConnectionFactory : IConnectionFactory
+public sealed class SqliteConnectionFactory : ConnectionFactoryBase
 {
-    private readonly IOptions<DapperExtensionsOptions> _options;
     private readonly IOptions<SqliteProviderOptions> _tuning;
-    private readonly SlowQueryOptions _slowOptions;
-    private readonly ISlowQuerySink _sink;
 
     /// <summary>创建连接工厂。</summary>
     /// <param name="options">注册选项。</param>
@@ -29,34 +26,21 @@ public sealed class SqliteConnectionFactory : IConnectionFactory
         IOptions<SqliteProviderOptions> tuning,
         SlowQueryOptions slowOptions,
         ISlowQuerySink sink)
-    {
-        _options = options;
-        _tuning = tuning;
-        _slowOptions = slowOptions;
-        _sink = sink;
-    }
+        : base(options, slowOptions, sink, "Dapper.ProMax.Sqlite") => _tuning = tuning;
 
     /// <summary>SQLite 不支持读写分离，恒为 false。</summary>
-    public bool HasReplica => false;
-
-    /// <inheritdoc />
-    public IDbConnection Create(ConnectionRole role = ConnectionRole.Primary)
-    {
-        var raw = CreateSqlite(role);
-        return _slowOptions.Enabled ? new ProfiledDbConnection(raw, _slowOptions, _sink) : raw;
-    }
+    public override bool HasReplica => false;
 
     /// <summary>创建并应用 PRAGMA 的 SQLite 连接。</summary>
     /// <param name="role">连接角色（SQLite 忽略）。</param>
     /// <returns>已打开且已应用 PRAGMA 的连接。</returns>
-    public SqliteConnection CreateSqlite(ConnectionRole role = ConnectionRole.Primary)
+    public SqliteConnection CreateSqlite(ConnectionRole role = ConnectionRole.Primary) =>
+        (SqliteConnection)CreateRaw(role, ResolveConnectionString(role));
+
+    /// <inheritdoc />
+    protected override IDbConnection CreateRaw(ConnectionRole role, string connectionString)
     {
-        var value = _options.Value.ConnectionStrings.Primary;
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            throw new InvalidOperationException("Dapper.ProMax.Sqlite 未配置数据库连接串（ConnectionStrings.Primary 必填）。");
-        }
-        var connection = new SqliteConnection(value);
+        var connection = new SqliteConnection(connectionString);
         if (connection.State != ConnectionState.Open) connection.Open();
         ApplyPragmas(connection);
         return connection;
