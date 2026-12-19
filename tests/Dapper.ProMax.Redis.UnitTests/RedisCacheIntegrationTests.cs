@@ -1,10 +1,11 @@
 using Dapper.ProMax.Caching;
+using Dapper.ProMax.Redis;
 using Shouldly;
 using StackExchange.Redis;
 using Testcontainers.Redis;
 using Xunit;
 
-namespace Dapper.ProMax.IntegrationTests;
+namespace Dapper.ProMax.Redis.UnitTests;
 
 public class RedisCacheIntegrationTests
 {

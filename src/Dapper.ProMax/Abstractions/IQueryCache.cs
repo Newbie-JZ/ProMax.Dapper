@@ -3,7 +3,7 @@ using Dapper.ProMax.Caching;
 namespace Dapper.ProMax.Abstractions;
 
 /// <summary>
-/// 查询结果缓存双实现共用接口（内存 / Redis）。
+/// 查询结果缓存共用接口：主库提供内存实现，其他后端由对应 Provider 实现。
 /// </summary>
 public interface IQueryCache
 {

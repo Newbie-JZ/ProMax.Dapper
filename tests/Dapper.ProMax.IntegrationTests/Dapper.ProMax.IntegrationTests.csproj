@@ -10,7 +10,6 @@
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="Testcontainers.MySql" />
-    <PackageReference Include="Testcontainers.Redis" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Dapper.ProMax/Dapper.ProMax.csproj" />

@@ -1,8 +1,9 @@
 using System.Text.Json;
 using Dapper.ProMax.Abstractions;
+using Dapper.ProMax.Caching;
 using StackExchange.Redis;
 
-namespace Dapper.ProMax.Caching;
+namespace Dapper.ProMax.Redis;
 
 /// <summary>
 /// Redis 共享查询缓存：直连已有 IConnectionMultiplexer，零新增依赖。
@@ -16,11 +17,16 @@ public sealed class RedisQueryCache : IQueryCache
     };
 
     private readonly IConnectionMultiplexer _multiplexer;
+    private readonly string _keyPrefix;
 
     /// <summary>创建 Redis 缓存。</summary>
     /// <param name="multiplexer">已有的 Redis 连接复用器。</param>
-    public RedisQueryCache(IConnectionMultiplexer multiplexer) =>
+    /// <param name="keyPrefix">缓存键前缀；为空用 <c>dpm:dapper:</c>。</param>
+    public RedisQueryCache(IConnectionMultiplexer multiplexer, string keyPrefix = "dpm:dapper:")
+    {
         _multiplexer = multiplexer ?? throw new ArgumentNullException(nameof(multiplexer));
+        _keyPrefix = string.IsNullOrWhiteSpace(keyPrefix) ? "dpm:dapper:" : keyPrefix;
+    }
 
     /// <inheritdoc />
     public async Task<T?> GetOrCreateAsync<T>(
@@ -75,5 +81,5 @@ public sealed class RedisQueryCache : IQueryCache
         await database.KeyDeleteAsync(tagKey).ConfigureAwait(false);
     }
 
-    private static string TagKey(string tag) => "dpm:dapper:tag:" + tag;
+    private string TagKey(string tag) => _keyPrefix + "tag:" + tag;
 }

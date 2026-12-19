@@ -11,7 +11,6 @@ using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using StackExchange.Redis;
 
 namespace Dapper.ProMax.DependencyInjection;
 
@@ -64,28 +63,9 @@ public static class DapperServiceCollectionExtensions
                 : new NoRetryPolicy();
         });
 
-        // IConnectionMultiplexer 不无条件注册：宿主 ValidateOnBuild 会连惰性工厂一起校验，
-        // 默认内存后端时不应因缺少 Redis 连接串而拒起。
+        // 主库默认内存缓存；Redis 等共享缓存由 Dapper.ProMax.Redis 等 Provider 通过 Replace 覆盖。
         services.TryAddSingleton<IQueryCache>(sp =>
-        {
-            var options = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value;
-            if (options.Cache.Backend != CacheBackend.Redis)
-            {
-                return new MemoryQueryCache(sp.GetRequiredService<IMemoryCache>());
-            }
-            var multiplexer = sp.GetService<IConnectionMultiplexer>();
-            if (multiplexer is null)
-            {
-                var value = options.Cache.RedisConnectionString;
-                if (string.IsNullOrWhiteSpace(value))
-                {
-                    throw new InvalidOperationException(
-                        "Dapper.ProMax：Redis 缓存需配置 Cache.RedisConnectionString 或宿主预注册 IConnectionMultiplexer。");
-                }
-                multiplexer = ConnectionMultiplexer.Connect(value);
-            }
-            return new RedisQueryCache(multiplexer);
-        });
+            new MemoryQueryCache(sp.GetRequiredService<IMemoryCache>()));
 
         // MS DI 只提供 IEnumerable<T>，不会自动提供 IReadOnlyList<T>；UnitOfWork 与 DbSession 共用同一份快照。
         services.TryAddScoped<IReadOnlyList<ISqlInterceptor>>(
