@@ -29,11 +29,11 @@ Dapper.ProMax 采用「**纯抽象主库 + 能力 Provider**」架构。主库�
 | 层 | 命名空间 / 类型 | 职责 |
 |---|---|---|
 | **抽象层** | `Abstractions` | `IDbSession`、`IUnitOfWork`、`IQueryCache`、`IBulkExecutor`、`IConnectionFactory`、`IConnectionRouter` 等契约 |
-| **会话层** | `Session` | `DbSession`（连接 + 事务 + 保存点 + 缓存 + 拦截 + 门禁）、`UnitOfWork`、`SavepointStack` |
-| **数据访问层** | `Crud` | `Repository`（基础 CRUD）、`QueryRepository`（谓词 + 分页）、`SqlBuilder`（SQL 生成） |
+| **会话层** | `Session` | `DbSession`（连接 + 事务 + 保存点 + 缓存 + 拦截 + 门禁）、`UnitOfWork`、`SavepointStack`、`ConnectionFactoryBase`（连接串选择 + 慢查询装饰基类） |
+| **数据访问层** | `Crud` | `Repository`（基础 CRUD）、`QueryRepository`（谓词 + 分页）、`SqlBuilder`（SQL 生成）、`SqlTemplateCache`（静态 SQL 模板缓存） |
 | **查询构建层** | `Query` | 谓词编译（`QueryPredicate` → 参数化 WHERE）、分页规格 |
 | **映射层** | `Mapping` | `EntityMetadata`（列元数据投影）、`ReflectionMetadataProvider`、`ConventionTypeMap`、注解体系、审计字段 |
-| **批量层** | `Bulk` | `GenericBulkExecutor`（方言无关默认）、批量选项；Provider 可覆盖 |
+| **批量层** | `Bulk` | `BulkExecutorBase`（分批/插入/Upsert/更新/删除通用逻辑）、`GenericBulkExecutor`（方言无关默认）、批量选项；Provider 仅覆写快速路径与 Upsert 差异 hook |
 | **缓存层** | `Caching` | `MemoryQueryCache`（零依赖）、声明式缓存上下文、标签失效 |
 | **事务层** | `Transactions` | DispatchProxy 声明式事务、保存点、`IRetryPolicy` |
 | **方言层** | `Dialects` | `IDbDialect`：标识符引用、自增回读、Upsert、分页后缀、参数上限 |
@@ -116,6 +116,21 @@ lambda (x => x.Score > 50)
 | 偏移分页 | `LIMIT n OFFSET m` | O(N) 深页退化 | 后台管理列表 |
 | 键集游标 | `WHERE key > @cursor ORDER BY key LIMIT n` | O(log N) | 大数据量深分页、数据管道 |
 
+### 3.7 复用与缓存结构（重构后）
+
+重构将 Provider 的实现层重复上提为主库基类，Provider 只保留数据库差异：
+
+| 基类 / 缓存 | 职责 | Provider 差异点 |
+|---|---|---|
+| `BulkExecutorBase` | 分批、多值 INSERT、Upsert、逐行 UPDATE、主键 DELETE 全链路 | `ShouldUseFastPath` / `FastInsertAsync`（MySQL LOAD DATA、PG COPY）、`BuildUpsertSource`、暂存表覆写 |
+| `ConnectionFactoryBase` | 连接串选择 + 副本回落 + 慢查询装饰 | `CreateRaw(role, cs)` / `TuneCore(cs)`（SQLite 另覆写 `HasReplica=false`） |
+| `SqlTemplateCache` | 以 `ConditionalWeakTable` 绑定元数据生命周期，缓存与实体值无关的静态 SQL | 无（方言作为缓存键的一部分） |
+| `InterceptorReflectionCache` | 按（接口方法，目标类型）缓存事务/缓存特性查找结果 | 无 |
+
+`EntityMetadata` 在构造时一次性预计算列投影并以字典索引，消除 CRUD 高频路径的 LINQ 分配。
+
+> 设计依据与逐阶段实施记录见 [重构设计](refactoring-design.md)。
+
 ---
 
 ## 4. 扩展点
@@ -160,7 +175,7 @@ tests/
 - **一类型一文件**：每个顶层 `class` / `interface` / `enum` / `record` 独立文件；private nested 类型保留在原文件
 - **警告即错误**：`TreatWarningsAsErrors=true`，XML 文档注释必须完整
 - **零第三方依赖**：主库严格限制依赖数量；Provider 仅引入必要的驱动包
-- **命名一致**：文件名与类型名一致；泛型重载用 `_2` 后缀区分
+- **命名一致**：文件名与类型名一致；泛型重载用 `OfTKey` 后缀区分（`RepositoryOfTKey` / `IRepositoryOfTKey`）
 
 ---
 
@@ -171,5 +186,5 @@ tests/
 | SQL 安全门禁 | 基于文本正则，非 SQL 语义解析；作误操作兜底，不替代数据库权限控制 |
 | 分库分表 | 提供路由解析；多数据源连接切换由宿主按 `DataSourceIndex` 实现 |
 | 多映射 | 1:N 关联去重水化尚未接入 |
-| Source Generator | 元数据反射缓存已实现，源生成（编译期元数据）未接入 |
+| Source Generator | 元数据预计算 + SQL 模板缓存 + 拦截器反射缓存已实现，编译期源生成未接入 |
 | XML SQL 热重载 | 未接入，与纯抽象架构不契合 |

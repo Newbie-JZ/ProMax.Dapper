@@ -42,11 +42,11 @@ Dapper.ProMax.slnx
 | 命名空间 | 职责 |
 |---|---|
 | `Abstractions` | 会话 / 工作单元 / 缓存 / 批量 / 路由等接口 |
-| `Session` | `DbSession`、`UnitOfWork`、保存点、连接路由 |
-| `Crud` | 仓储、SqlBuilder、谓词驱动的查询仓储 |
+| `Session` | `DbSession`、`UnitOfWork`、保存点、连接路由、`ConnectionFactoryBase` |
+| `Crud` | 仓储、SqlBuilder、`SqlTemplateCache`、谓词驱动的查询仓储 |
 | `Query` | 谓词系统与分页（偏移 / 键集游标） |
 | `Mapping` | 元数据、注解、类型映射、审计字段、雪花 ID 配置相关注解 |
-| `Bulk` | 通用批量执行器、批量选项 |
+| `Bulk` | `BulkExecutorBase`、通用批量执行器、批量选项 |
 | `Caching` | 内存缓存、声明式缓存上下文、缓存失效 |
 | `Transactions` | 声明式事务代理、重试策略 |
 | `Dialects` | 方言抽象（标识符 / 自增回读 / Upsert / 分页） |
@@ -145,6 +145,7 @@ var cursor = await queryRepo.QueryCursorPageAsync(
 
 - [使用方案](docs/usage-guide.md) — 各能力的完整使用示例与配置说明
 - [架构设计](docs/architecture.md) — 分层设计、关键决策、扩展点
+- [重构设计](docs/refactoring-design.md) — 问题盘点、实施方案、实测效果与逐阶段记录
 
 ---
 
