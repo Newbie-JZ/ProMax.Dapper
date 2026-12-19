@@ -30,7 +30,7 @@ public sealed class QueryRepository<T> : IQueryRepository<T> where T : class
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         ArgumentNullException.ThrowIfNull(metadataProvider);
-        _dialect = dialect ?? MySqlDialect.Instance;
+        _dialect = DialectResolver.Resolve(dialect);
         _policy = policy ?? new EntityQueryPolicy();
         _metadata = metadataProvider.Get<T>();
     }

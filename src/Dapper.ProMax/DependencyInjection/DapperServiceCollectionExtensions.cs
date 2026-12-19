@@ -51,7 +51,7 @@ public static class DapperServiceCollectionExtensions
         });
 
         // 默认 MySQL 方言；专项 Provider 通过 Replace 覆盖为 SQLite 等实现。
-        services.TryAddSingleton<IDbDialect>(MySqlDialect.Instance);
+        services.TryAddSingleton<IDbDialect>(DialectResolver.Default);
         // 连接工厂由数据库专项 Provider 注册（主库不依赖任何具体驱动）。
         services.TryAddSingleton<IConnectionRouter, ConnectionRouter>();
         services.TryAddSingleton<IEntityMetadataProvider, ReflectionMetadataProvider>();

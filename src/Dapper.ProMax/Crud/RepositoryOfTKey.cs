@@ -32,7 +32,7 @@ public class Repository<T, TKey> : IRepository<T, TKey> where T : class
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(metadataProvider);
         _session = session;
-        _dialect = dialect ?? MySqlDialect.Instance;
+        _dialect = DialectResolver.Resolve(dialect);
         _policy = policy ?? new EntityQueryPolicy();
         _metadata = metadataProvider.Get<T>();
         MappingRegistry.Register<T>(metadataProvider);

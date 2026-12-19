@@ -19,7 +19,7 @@ public static class SqlBuilder
     public static (string Sql, object Parameters) BuildInsert(
         EntityMetadata metadata, object entity, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         var columns = metadata.WritableColumns
             .Where(c => !ShouldSkip(c, c.Property.GetValue(entity)))
             .ToList();
@@ -50,7 +50,7 @@ public static class SqlBuilder
         IDbDialect? dialect = null)
     {
         if (rows.Count == 0) throw new ArgumentException("批量插入至少需要一行。", nameof(rows));
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         var parameters = new DynamicParameters();
         var builder = new StringBuilder();
         builder.Append("INSERT INTO ").Append(d.Quote(tableName))
@@ -80,7 +80,7 @@ public static class SqlBuilder
     public static (string Sql, object Parameters) BuildUpdate(
         EntityMetadata metadata, object entity, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         var key = metadata.PrimaryKey ?? throw new InvalidOperationException($"{metadata.TableName} 缺少主键，无法更新。");
         var columns = metadata.WritableColumns
             .Where(c => !c.IsKey && !ShouldSkip(c, c.Property.GetValue(entity)))
@@ -108,7 +108,7 @@ public static class SqlBuilder
     public static (string Sql, object Parameters) BuildUpdateWithVersion(
         EntityMetadata metadata, object entity, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         var key = metadata.PrimaryKey ?? throw new InvalidOperationException($"{metadata.TableName} 缺少主键。");
         var version = metadata.VersionKey
             ?? throw new InvalidOperationException($"{metadata.TableName} 无版本列，无法使用乐观锁。");
@@ -135,7 +135,7 @@ public static class SqlBuilder
     /// <exception cref="InvalidOperationException">实体无主键时抛出。</exception>
     public static (string Sql, object Parameters) BuildDelete(EntityMetadata metadata, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         RequireKey(metadata);
         return (SqlTemplateCache.Delete(metadata, d), new DynamicParameters());
     }
@@ -147,7 +147,7 @@ public static class SqlBuilder
     /// <exception cref="InvalidOperationException">实体无主键时抛出。</exception>
     public static (string Sql, object Parameters) BuildGet(EntityMetadata metadata, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         var key = RequireKey(metadata);
         return (SqlTemplateCache.Select(metadata, d) + $" WHERE {d.Quote(key.ColumnName)} = @Key",
             new DynamicParameters());
@@ -159,7 +159,7 @@ public static class SqlBuilder
     /// <returns>SQL 与参数对象。</returns>
     public static (string Sql, object Parameters) BuildGetAll(EntityMetadata metadata, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         return (SqlTemplateCache.Select(metadata, d), new DynamicParameters());
     }
 
@@ -170,7 +170,7 @@ public static class SqlBuilder
     /// <exception cref="InvalidOperationException">实体无主键时抛出。</exception>
     public static (string Sql, object Parameters) BuildExists(EntityMetadata metadata, IDbDialect? dialect = null)
     {
-        var d = dialect ?? MySqlDialect.Instance;
+        var d = DialectResolver.Resolve(dialect);
         RequireKey(metadata);
         return (SqlTemplateCache.Exists(metadata, d), new DynamicParameters());
     }
@@ -180,7 +180,7 @@ public static class SqlBuilder
     /// <param name="dialect">数据库方言；为空用 MySQL。</param>
     /// <returns>SQL 文本。</returns>
     public static string BuildLastInsertId(EntityMetadata metadata, IDbDialect? dialect = null) =>
-        SqlTemplateCache.LastInsertId(metadata, dialect ?? MySqlDialect.Instance);
+        SqlTemplateCache.LastInsertId(metadata, DialectResolver.Resolve(dialect));
 
     /// <summary>引用 MySQL 标识符，拒绝注入字符（兼容重载，固定 MySQL 方言）。</summary>
     /// <param name="identifier">表名或列名。</param>
