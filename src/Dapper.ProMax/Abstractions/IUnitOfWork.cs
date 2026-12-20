@@ -22,6 +22,16 @@ public interface IUnitOfWork : IAsyncDisposable, IDisposable
     Task<TResult> InTransactionAsync<TResult>(
         Func<Task<TResult>> work, TransactionOptions? options = null, CancellationToken ct = default);
 
+    /// <summary>无返回值的工作单元便利重载（委托泛型版本）。</summary>
+    /// <param name="work">业务工作。</param>
+    /// <param name="ct">取消令牌。</param>
+    async Task InTransactionAsync(Func<Task> work, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+        await InTransactionAsync(async () => { await work().ConfigureAwait(false); return true; }, null, ct)
+            .ConfigureAwait(false);
+    }
+
     /// <summary>登记提交后回调；无环境事务时立即执行。</summary>
     /// <param name="callback">提交成功后执行的回调。</param>
     /// <param name="ct">取消令牌。</param>
