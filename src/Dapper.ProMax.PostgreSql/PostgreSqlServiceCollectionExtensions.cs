@@ -4,6 +4,7 @@ using Dapper.ProMax.Guard;
 using Dapper.ProMax.PostgreSql;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Npgsql;
 
 namespace Dapper.ProMax.PostgreSql;
 
@@ -29,7 +30,14 @@ public static class PostgreSqlServiceCollectionExtensions
         services.AddOptions<PostgreSqlProviderOptions>();
         if (configurePostgreSql is not null) services.Configure(configurePostgreSql);
 
-        services.Replace(ServiceDescriptor.Singleton<IFaultGuard, PostgreSqlFaultGuard>());
+        // PG 异常映射：23505 唯一键 → UniqueViolationException；40001/40P01 序列化/死锁 → StorageConcurrencyException。
+        services.Configure<FaultGuardOptions>(o =>
+        {
+            o.MapUniqueViolation("pg-unique-23505", ex =>
+                ex is PostgresException { SqlState: "23505" });
+            o.MapConcurrency("pg-serialization-deadlock", ex =>
+                ex is PostgresException { SqlState: "40001" or "40P01" });
+        });
         return ProviderRegistration.For(services)
             .WithDialect(PostgreSqlDialect.Instance)
             .WithConnectionFactory<PostgreSqlConnectionFactory>()

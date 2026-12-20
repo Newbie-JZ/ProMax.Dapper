@@ -77,6 +77,8 @@ public class PostgreSqlProviderTests
         sp.GetRequiredService<IConnectionFactory>().ShouldBeOfType<PostgreSqlConnectionFactory>();
         sp.GetRequiredService<IBulkExecutor>().ShouldBeOfType<PostgreSqlOptimizedBulkExecutor>();
         sp.GetRequiredService<IDbSession>().ShouldNotBeNull();
-        sp.GetRequiredService<IFaultGuard>().ShouldNotBeOfType<FaultGuard>();
+        var rules = sp.GetRequiredService<IOptions<FaultGuardOptions>>().Value.Rules;
+        rules.ShouldContain(r => r.Name == "pg-unique-23505");
+        rules.ShouldContain(r => r.Name == "pg-serialization-deadlock");
     }
 }

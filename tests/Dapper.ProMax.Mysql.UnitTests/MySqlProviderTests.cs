@@ -69,7 +69,9 @@ public class MySqlProviderTests
         scope.ServiceProvider.GetRequiredService<IConnectionFactory>().ShouldBeOfType<MySqlConnectionFactory>();
         scope.ServiceProvider.GetRequiredService<IBulkExecutor>().ShouldBeOfType<MySqlOptimizedBulkExecutor>();
         scope.ServiceProvider.GetRequiredService<StagingTableManager>().ShouldNotBeNull();
-        // 厂商实现为 internal：断言已覆盖主库默认实现即证明 Replace 生效
-        scope.ServiceProvider.GetRequiredService<IFaultGuard>().ShouldNotBeOfType<FaultGuard>();
+        // 可配置适配：验证 MySQL 厂商规则已注册
+        var rules = scope.ServiceProvider.GetRequiredService<IOptions<FaultGuardOptions>>().Value.Rules;
+        rules.ShouldContain(r => r.Name == "mysql-unique-1062");
+        rules.ShouldContain(r => r.Name == "mysql-lock-conflict");
     }
 }

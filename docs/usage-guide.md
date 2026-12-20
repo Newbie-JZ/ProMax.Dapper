@@ -441,25 +441,45 @@ await extended.DeleteAsync(x => x.Id == orderId);
 await extended.SoftDeleteAsync(order, actorId: 99);
 ```
 
-### 12.6 厂商异常翻译
+### 12.6 可配置异常适配
 
-核心库只定义 `IFaultGuard` 契约与中立 `TruthSourceUnavailableException`（对应 503 `truth_source_unavailable`）；具体实现由数据库 Provider 提供，避免核心绑定具体驱动。
+核心库定义 `IFaultGuard` 契约 + 中立异常体系；**映射规则可配置**，宿主无需改 Provider 代码：
+
+| 中立异常 | 语义 | 由谁抛出 |
+|---|---|---|
+| `TruthSourceUnavailableException` | 存储不可用（503）| 兜底：Timeout/OperationCanceled |
+| `UniqueViolationException` | 唯一键冲突（幂等 catch 用）| 规则：MySQL 1062 / PG 23505 / SQLite UNIQUE |
+| `StorageConcurrencyException` | 锁冲突/死锁 | 规则：MySQL 1205/1213 / PG 40001/40P01 / SQLite BUSY/LOCKED |
 
 ```csharp
-// 各数据库 Provider 均注册专属实现（Replace 覆盖主库默认）：
-//   MySQL → MySqlFaultGuard / SQLite → SqliteFaultGuard / PostgreSQL → PostgreSqlFaultGuard
-// 主库默认 FaultGuard 只翻译 BCL 的 Timeout/OperationCanceled，保证任何 Provider 下注入都不失败。
 public sealed class SnapshotLoader(IFaultGuard guard)
 {
     public Task<Snapshot> LoadAsync(CancellationToken ct) =>
         guard.ExecuteAsync(async () =>
         {
-            // 存储故障（MySqlException / Timeout / OperationCanceled）→ TruthSourceUnavailableException
-            // 业务异常原样穿透
+            // 命中规则 → 对应中立异常；未命中且非瞬时 → 原样抛出；业务异常不进规则
             return await /* ... */;
         }, ct);
 }
 ```
+
+宿主自定义规则（追加/覆盖/删除，按名幂等）：
+
+```csharp
+services.Configure<FaultGuardOptions>(o =>
+{
+    // 自定义厂商异常 → 中立异常
+    o.MapUniqueViolation("custom-duplicate", ex => ex is MyException { Code: 42 });
+    o.Map("custom-timeout", ex => ex is MyException { Code: 99 },
+          ex => new TruthSourceUnavailableException(ex.Message, ex));
+
+    o.Remove("mysql-unique-1062");              // 移除某条 Provider 默认规则
+    o.Enabled = false;                           // 关闭全部翻译
+    o.TranslateTransientFallback = false;        // 只按规则翻译，不做兜底
+});
+```
+
+> 规则按注册顺序判定，**首个命中生效**；同名规则覆盖（幂等）。跨框架迁移时，宿主可把 ProMax 中立异常再映射为自身异常（如 `UniqueViolationException` → `Edu.UniqueViolationException`），无需改动业务 catch。
 
 ### 12.7 能力边界
 
@@ -470,4 +490,6 @@ public sealed class SnapshotLoader(IFaultGuard guard)
 | 表达式支持 | 比较、逻辑（&&/||/!）、Contains/StartsWith/EndsWith、ToLower/ToUpper、算术、闭包取值 |
 | 软删 | 默认自动过滤；JOIN 场景软删条件带主表别名前缀 |
 | JOIN 限制 | 当前支持 INNER JOIN 双表；更多表需多次连接或手写 SQL |
-| 故障守卫覆盖面 | 三个数据库 Provider 各有实现；Redis（缓存）与 Sharding（路由）不是 truth source，不注册厂商守卫，注入时用主库默认实现 |
+| 故障守卫覆盖面 | 三个数据库 Provider 各注册映射规则；Redis/Sharding 非 truth source，用主库默认 |
+| 乐观锁异常 | 仓储抛 `OptimisticConcurrencyException`（强类型）；跨框架迁移时由宿主映射为自身中立异常（如 `ConcurrencyConflictException`） |
+| 提交回调语义 | `IUnitOfWork.AfterCommitAsync`：仅最外层提交后执行、嵌套回调交回外层、回滚丢弃、异常不传播、无事务立即执行 |

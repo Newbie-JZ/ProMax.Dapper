@@ -4,6 +4,7 @@ using Dapper.ProMax.Dialects;
 using Dapper.ProMax.Guard;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MySqlConnector;
 
 namespace Dapper.ProMax.Mysql;
 
@@ -30,7 +31,17 @@ public static class MySqlServiceCollectionExtensions
         if (configureMySql is not null) services.Configure(configureMySql);
 
         services.AddScoped<StagingTableManager>();
-        services.Replace(ServiceDescriptor.Singleton<IFaultGuard, MySqlFaultGuard>());
+        // MySQL 异常映射规则：唯一键 1062 → UniqueViolationException（幂等 catch 依赖），
+        // 锁等待超时/死锁 1205/1213 → StorageConcurrencyException，其余连接类故障走兜底。
+        services.Configure<FaultGuardOptions>(o =>
+        {
+            o.MapUniqueViolation("mysql-unique-1062", ex =>
+                ex is MySqlException { Number: 1062 } ||
+                ex.Message.Contains("1062", StringComparison.Ordinal) ||
+                ex.Message.Contains("Duplicate entry", StringComparison.Ordinal));
+            o.MapConcurrency("mysql-lock-conflict", ex =>
+                ex is MySqlException { Number: 1205 or 1213 });
+        });
         return ProviderRegistration.For(services)
             .WithDialect(MySqlDialect.Instance)
             .WithConnectionFactory<MySqlConnectionFactory>()

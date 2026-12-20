@@ -10,6 +10,7 @@ using Dapper.ProMax.Session;
 using Dapper.ProMax.Sqlite;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Shouldly;
 using Xunit;
 
@@ -140,7 +141,9 @@ public class SqliteProviderTests
         sp.GetRequiredService<IBulkExecutor>().ShouldBeOfType<SqliteOptimizedBulkExecutor>();
         sp.GetRequiredService<Transactions.IRetryPolicy>().ShouldNotBeNull();
         sp.GetRequiredService<IConnectionFactory>().HasReplica.ShouldBeFalse();
-        sp.GetRequiredService<IFaultGuard>().ShouldNotBeOfType<FaultGuard>();
+        var rules = sp.GetRequiredService<IOptions<FaultGuardOptions>>().Value.Rules;
+        rules.ShouldContain(r => r.Name == "sqlite-unique");
+        rules.ShouldContain(r => r.Name == "sqlite-busy-locked");
     }
 
     private static SqliteConnection ConnectionOf(IDbSession session) =>

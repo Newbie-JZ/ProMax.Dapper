@@ -33,7 +33,15 @@ public static class SqliteServiceCollectionExtensions
         services.AddOptions<SqliteProviderOptions>();
         if (configureSqlite is not null) services.Configure(configureSqlite);
 
-        services.Replace(ServiceDescriptor.Singleton<IFaultGuard, SqliteFaultGuard>());
+        // SQLite 异常映射：UNIQUE 约束 → UniqueViolationException；BUSY/LOCKED → StorageConcurrencyException。
+        services.Configure<FaultGuardOptions>(o =>
+        {
+            o.MapUniqueViolation("sqlite-unique", ex =>
+                ex is SqliteException sqlite &&
+                sqlite.SqliteErrorCode == 19 && sqlite.SqliteExtendedErrorCode is 2067 or 1555);
+            o.MapConcurrency("sqlite-busy-locked", ex =>
+                ex is SqliteException sqlite && sqlite.SqliteErrorCode is 5 or 6);
+        });
 
         // 用户未显式配置重试时，提供 SQLite 忙冲突专用的整单元重试；
         // 若已配置 Exponential，则尊重用户参数（保持主库语义）。
