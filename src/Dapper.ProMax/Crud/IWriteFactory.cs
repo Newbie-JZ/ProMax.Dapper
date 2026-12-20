@@ -23,4 +23,10 @@ public interface IWriteFactory
     /// <summary>创建扩展写仓储（表达式列更新/条件删除/带审计软删）。</summary>
     /// <typeparam name="T">实体类型。</typeparam>
     IExtendedRepository<T> Extended<T>() where T : class;
+
+    /// <summary>插入实体（类型从参数推断，内部委托强类型仓储，写故障经 IFaultGuard 翻译）。</summary>
+    Task InsertAsync<T>(T entity, CancellationToken ct = default) where T : class;
+
+    /// <summary>更新实体（类型从参数推断，含乐观锁 CAS，写故障经 IFaultGuard 翻译）。</summary>
+    Task UpdateAsync<T>(T entity, CancellationToken ct = default) where T : class;
 }
