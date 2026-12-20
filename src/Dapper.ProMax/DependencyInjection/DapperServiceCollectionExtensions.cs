@@ -103,6 +103,7 @@ public static class DapperServiceCollectionExtensions
         services.AddScoped(typeof(IQueryRepository<>), typeof(QueryRepository<>));
         services.AddScoped(typeof(IExtendedRepository<>), typeof(ExtendedRepository<>));
         services.AddScoped<IQueryFactory, QueryFactory>();
+        services.AddScoped<IWriteFactory, WriteFactory>();
         return services;
     }
 }

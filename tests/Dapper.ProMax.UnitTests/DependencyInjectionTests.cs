@@ -2,6 +2,7 @@ using System.Data;
 using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.Caching;
+using Dapper.ProMax.Crud;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Session;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,6 +38,21 @@ public class DependencyInjectionTests
         defaults.BatchSize.ShouldBe(500);
         interceptors.ShouldBeEmpty();
         cache.ShouldBeOfType<MemoryQueryCache>();
+    }
+
+    [Fact]
+    public async Task AddDapperProMax能解析写工厂并按类型创建仓储()
+    {
+        var services = CreateServices();
+
+        await using var provider = services.BuildServiceProvider();
+        await using var scope = provider.CreateAsyncScope();
+
+        var factory = scope.ServiceProvider.GetRequiredService<IWriteFactory>();
+        factory.ShouldBeOfType<WriteFactory>();
+        factory.Repo<PolicySample>().ShouldNotBeNull();
+        factory.Repo<PolicySample, long>().ShouldNotBeNull();
+        factory.Extended<PolicySample>().ShouldNotBeNull();
     }
 
     [Fact]
