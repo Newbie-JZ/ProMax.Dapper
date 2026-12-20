@@ -36,4 +36,16 @@ public interface IDbSession : IAsyncDisposable, IDisposable
     /// <param name="ct">取消令牌。</param>
     /// <returns>标量结果。</returns>
     Task<TResult> ExecuteScalarAsync<TResult>(CommandSpec cmd, CancellationToken ct = default);
+
+    /// <summary>参数化查询多行（sql + 参数便利重载，内部构造 CommandSpec）。</summary>
+    Task<IReadOnlyList<T>> QueryAsync<T>(string sql, object? parameters = null, CancellationToken ct = default)
+        => QueryAsync<T>((CommandSpec)new CommandSpec(sql, parameters), ct);
+
+    /// <summary>执行非查询语句（sql + 参数便利重载）。</summary>
+    Task<int> ExecuteAsync(string sql, object? parameters = null, CancellationToken ct = default)
+        => ExecuteAsync((CommandSpec)new CommandSpec(sql, parameters), ct);
+
+    /// <summary>标量查询（sql + 参数便利重载）。</summary>
+    Task<TResult> ExecuteScalarAsync<TResult>(string sql, object? parameters = null, CancellationToken ct = default)
+        => ExecuteScalarAsync<TResult>((CommandSpec)new CommandSpec(sql, parameters), ct);
 }

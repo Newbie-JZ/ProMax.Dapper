@@ -22,6 +22,12 @@ public interface IUnitOfWork : IAsyncDisposable, IDisposable
     Task<TResult> InTransactionAsync<TResult>(
         Func<Task<TResult>> work, TransactionOptions? options = null, CancellationToken ct = default);
 
+    /// <summary>泛型事务便利重载（ct 在第二位，对齐 IEduDb 等宿主契约）。</summary>
+    /// <param name="work">业务工作。</param>
+    /// <param name="ct">取消令牌。</param>
+    Task<TResult> InTransactionAsync<TResult>(Func<Task<TResult>> work, CancellationToken ct)
+        => InTransactionAsync(work, null, ct);
+
     /// <summary>无返回值的工作单元便利重载（委托泛型版本）。</summary>
     /// <param name="work">业务工作。</param>
     /// <param name="ct">取消令牌。</param>

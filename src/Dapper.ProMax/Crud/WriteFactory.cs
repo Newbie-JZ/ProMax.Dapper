@@ -37,7 +37,8 @@ internal sealed class WriteFactory : IWriteFactory
     public IRepository<T, long> Repo<T>() where T : class => Repo<T, long>();
 
     public IRepository<T, TKey> Repo<T, TKey>() where T : class
-        => new Repository<T, TKey>(_session, _metadataProvider, _dialect, _policy, _registry);
+        => new Repository<T, TKey>(_session, _metadataProvider, _dialect, _policy, _registry,
+            versionAlreadyBumped: true); // 宿主 Edu 实体 MarkUpdated 已推进内存版本
 
     public IExtendedRepository<T> Extended<T>() where T : class
         => new ExtendedRepository<T>(_session, _metadataProvider, _dialect);
