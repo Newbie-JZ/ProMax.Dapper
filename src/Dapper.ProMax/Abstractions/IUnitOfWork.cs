@@ -3,7 +3,7 @@ namespace Dapper.ProMax.Abstractions;
 /// <summary>
 /// 工作单元：管理环境会话、事务边界与提交后回调队列。
 /// </summary>
-public interface IUnitOfWork : IAsyncDisposable
+public interface IUnitOfWork : IAsyncDisposable, IDisposable
 {
     /// <summary>当前环境会话；无环境事务时返回作用域级的非事务会话。</summary>
     IDbSession Current { get; }

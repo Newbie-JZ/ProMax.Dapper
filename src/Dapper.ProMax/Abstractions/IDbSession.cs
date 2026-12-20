@@ -5,7 +5,7 @@ namespace Dapper.ProMax.Abstractions;
 /// <summary>
 /// 当前会话：封装连接、事务与保存点栈，为查询/写入提供统一入口。
 /// </summary>
-public interface IDbSession : IAsyncDisposable
+public interface IDbSession : IAsyncDisposable, IDisposable
 {
     /// <summary>当前是否存在环境事务（保存点也算事务上下文）。</summary>
     bool HasAmbientTransaction { get; }

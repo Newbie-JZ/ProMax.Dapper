@@ -150,6 +150,9 @@ public sealed class UnitOfWork : IUnitOfWork
     }
 
     /// <inheritdoc />
+    /// <summary>同步释放兜底会话（兼容 DI 容器同步 Dispose）。</summary>
+    public void Dispose() => _fallbackSession.DisposeAsync().AsTask().GetAwaiter().GetResult();
+
     public ValueTask DisposeAsync() => _fallbackSession.DisposeAsync();
 
     private IUnitOfWorkScope StartNewScope(System.Data.IsolationLevel isolationLevel, SessionFrame? suspended)

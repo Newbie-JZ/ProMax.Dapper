@@ -26,7 +26,7 @@ public static class SqlBuilder
         var parameters = new DynamicParameters();
         foreach (var column in columns)
         {
-            parameters.Add(column.ColumnName, column.Property.GetValue(entity));
+            AddParam(parameters, column.ColumnName, column.Property.GetValue(entity));
         }
         var sql = $"INSERT INTO {d.Quote(metadata.TableName)} ({string.Join(", ", columns.Select(c => d.Quote(c.ColumnName)))}) " +
                   $"VALUES ({string.Join(", ", columns.Select(c => "@" + c.ColumnName))})";
@@ -64,7 +64,7 @@ public static class SqlBuilder
                 if (columnIndex > 0) builder.Append(',');
                 var name = $"{prefix}{rowIndex}_{columns[columnIndex].ColumnName}";
                 builder.Append('@').Append(name);
-                parameters.Add(name, columns[columnIndex].Property.GetValue(rows[rowIndex]));
+                AddParam(parameters, name, columns[columnIndex].Property.GetValue(rows[rowIndex]));
             }
             builder.Append(')');
         }
@@ -88,9 +88,9 @@ public static class SqlBuilder
         var parameters = new DynamicParameters();
         foreach (var column in columns)
         {
-            parameters.Add(column.ColumnName, column.Property.GetValue(entity));
+            AddParam(parameters, column.ColumnName, column.Property.GetValue(entity));
         }
-        parameters.Add("Key", key.Property.GetValue(entity));
+        AddParam(parameters, "Key", key.Property.GetValue(entity));
         var sql = $"UPDATE {d.Quote(metadata.TableName)} SET " +
                   string.Join(", ", columns.Select(c => $"{d.Quote(c.ColumnName)} = @{c.ColumnName}")) +
                   $" WHERE {d.Quote(key.ColumnName)} = @Key";
@@ -116,10 +116,10 @@ public static class SqlBuilder
         var parameters = new DynamicParameters();
         foreach (var column in columns)
         {
-            parameters.Add(column.ColumnName, column.Property.GetValue(entity));
+            AddParam(parameters, column.ColumnName, column.Property.GetValue(entity));
         }
-        parameters.Add("Key", key.Property.GetValue(entity));
-        parameters.Add("__version_old", version.Property.GetValue(entity));
+        AddParam(parameters, "Key", key.Property.GetValue(entity));
+        AddParam(parameters, "__version_old", version.Property.GetValue(entity));
         var sets = columns.Select(c => $"{d.Quote(c.ColumnName)} = @{c.ColumnName}").ToList();
         sets.Add($"{d.Quote(version.ColumnName)} = {d.Quote(version.ColumnName)} + 1");
         var sql = $"UPDATE {d.Quote(metadata.TableName)} SET {string.Join(", ", sets)} " +
@@ -201,5 +201,15 @@ public static class SqlBuilder
             return Equals(value, defaultOfType);
         }
         return false;
+    }
+
+    /// <summary>
+    /// 参数值归一化：MySqlConnector 不支持 DateOnly/TimeOnly 作为参数值，
+    /// 转 DateTime（DateOnly → 当日 00:00），与主流 ORM 行为一致。
+    /// </summary>
+    private static void AddParam(DynamicParameters bag, string name, object? value)
+    {
+        if (value is DateOnly d) value = d.ToDateTime(TimeOnly.MinValue);
+        bag.Add(name, value);
     }
 }

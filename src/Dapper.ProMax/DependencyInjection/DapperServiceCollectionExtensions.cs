@@ -7,6 +7,7 @@ using Dapper.ProMax.Guard;
 using Dapper.ProMax.Ids;
 using Dapper.ProMax.Mapping;
 using Dapper.ProMax.Observability;
+using Dapper.ProMax.Query;
 using Dapper.ProMax.Session;
 using Dapper.ProMax.Transactions;
 using Microsoft.Extensions.DependencyInjection;
@@ -98,6 +99,7 @@ public static class DapperServiceCollectionExtensions
         services.AddScoped(typeof(IRepository<,>), typeof(Repository<,>));
         services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
         services.AddScoped(typeof(IQueryRepository<>), typeof(QueryRepository<>));
+        services.AddScoped<IQueryFactory, QueryFactory>();
         return services;
     }
 }

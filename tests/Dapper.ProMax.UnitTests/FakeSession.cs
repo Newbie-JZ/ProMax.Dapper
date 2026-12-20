@@ -40,5 +40,7 @@ internal sealed class FakeSession : IDbSession, ISessionConnectionAccessor
         Commands.Add(cmd);
         return Task.FromResult((TResult)Convert.ChangeType(ExecuteResult, typeof(TResult)));
     }
+    public void Dispose() { }
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }

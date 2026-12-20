@@ -154,6 +154,8 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     }
 
     /// <inheritdoc />
+    public void Dispose() => DisposeAsync().AsTask().GetAwaiter().GetResult();
+
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;

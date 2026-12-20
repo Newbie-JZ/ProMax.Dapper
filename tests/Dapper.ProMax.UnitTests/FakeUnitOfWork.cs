@@ -23,5 +23,7 @@ internal sealed class FakeUnitOfWork : IUnitOfWork
         Callbacks.Add(callback);
         await Task.CompletedTask;
     }
+    public void Dispose() { }
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 }
