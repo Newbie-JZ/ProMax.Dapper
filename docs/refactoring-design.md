@@ -328,3 +328,27 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 
 **合并结果**：阶段 1-4 在 `feature-0.1` 验证后 fast-forward 合并 `main`；阶段 5-7（目标闭环）直接在 `main` 增量提交。
 **回滚点**：`feature-0.1` 分支与 4 个阶段 tag（`refactor-phase1-base` ~ `refactor-phase4-state`）均保留。
+
+### 阶段 8：多库接入（2026-12-20）
+
+> 分支 `feature/writefactory-faultguard`，3 个提交（`df852e0` / `d39c25c` / `2c43908`），fast-forward 合并 `main`。
+
+| 项 | 内容 | 验证 |
+|---|---|---|
+| 需求 | 同一进程同时接入多库（含异构库），此前架构文档划为"宿主按 `DataSourceIndex` 实现" | — |
+| 方案 | 每库独立子容器 + 环境事务帧按库命名槽；`AddMultiDatabase` 门面按名解析 | — |
+| 关键缺陷修复 | 原 `AmbientSessionContext` 进程级单槽，多库并发事务时后开者覆盖先开者 frame → 串库；改为 `Get(name)/Set(name,frame)`，`Current` 保留为默认库别名 | 2 库同时开事务互不覆盖 |
+| 兼容 | 默认单库不注入 `DatabaseIdentity`，回落默认槽，行为不变 | 99 项既有测试零回归 |
+
+### 阶段 9：连接健康与可观测性补强（2026-12-20）
+
+> 直接在 `main` 提交 `d1a431a`。对标 Druid 能力盘点后的三项高价值补强，另两项（PSCache / 语义级 SQL 墙）评估后不引入。
+
+| 项 | 内容 | 验证 |
+|---|---|---|
+| P1 空闲探活 | `IdleProbeOptions` 会话层探针，失败抛 `StorageConcurrencyException` 由整单元重试重建；PG `KeepAlive` 连接串参数 | 主库 4 + PG 2 |
+| P2 泄漏检测 | `IConnectionLeaseTracker` + `ConditionalWeakTable` 惰性扫描，借出堆栈告警，默认关闭 | 主库 5 |
+| P3 运行时统计 | `ISqlStatistics` + `SqlStatisticsInterceptor` + `AddSqlStatistics()`，按 SQL 模板聚合 | 主库 5 |
+| 关键纠错 | MySqlConnector ≥1.4 已移除 `ConnectionIdlePingTime`（XML 标注 no longer supported），驱动内置池借出探活；未引入该失效参数 | 编译期 CS0618 暴露后纠正 |
+
+**当前规模**：149 单元测试通过 / 2 集成测试按设计跳过（阶段 1-7 的 109 → 多库接入 +9 → 连接健康 +18 → 149，Provider 测试同步补齐）。
