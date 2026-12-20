@@ -19,17 +19,21 @@ internal sealed class Query<T> : IQuery<T> where T : class
     /// <summary>创建查询。</summary>
     /// <param name="session">数据会话。</param>
     /// <param name="metadataProvider">元数据提供者。</param>
+    /// <param name="registry">映射注册中心。</param>
     /// <param name="dialect">方言。</param>
     /// <param name="ignoreSoftDelete">是否绕过软删。</param>
     public Query(
         IDbSession session,
         IEntityMetadataProvider metadataProvider,
+        IMappingRegistry registry,
         IDbDialect dialect,
         bool ignoreSoftDelete)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _metadataProvider = metadataProvider ?? throw new ArgumentNullException(nameof(metadataProvider));
+        ArgumentNullException.ThrowIfNull(registry);
         _dialect = dialect ?? throw new ArgumentNullException(nameof(dialect));
+        registry.Register<T>(_metadataProvider);
         _state = new QueryState(_metadataProvider.Get<T>(), dialect, ignoreSoftDelete);
     }
 
