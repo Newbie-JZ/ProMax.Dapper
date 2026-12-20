@@ -15,6 +15,7 @@
 | 主库极简 | 主库只保留抽象与通用实现，不绑定任何具体数据库/缓存/日志框架 |
 | Provider 化 | MySQL / SQLite / PostgreSQL / Redis / 分库分表各自独立项目，按需引用 |
 | 显式优于隐式 | 连接路由、缓存、Upsert 冲突策略均显式声明，不做 SQL 文本猜测 |
+| 多库隔离 | 多库接入时每库独立子容器，环境事务帧按库隔离，杜绝跨库串扰 |
 | 参数化一切 | 谓词、分页、批量、过滤条件全部走 `DynamicParameters`，杜绝 SQL 注入 |
 | 横切可插拔 | 逻辑删除、多租户、乐观锁、SQL 门禁、字段策略通过注解 + 策略注入，不侵入业务代码 |
 
@@ -76,6 +77,7 @@ Dapper.ProMax.slnx
 | SQL 安全门禁 / 字段策略 | ✅ | | | | | |
 | 可配置异常适配（唯一键/并发/503 中立映射） | ✅ 引擎 | ✅ 规则 | ✅ 规则 | ✅ 规则 | | |
 | 雪花 ID / 通用实体基类 | ✅ | | | | | |
+| 多库接入（每库独立容器 + 事务隔离） | ✅ | ✅ | ✅ | ✅ | | |
 | 分库分表路由 | | | | | | ✅ |
 | 慢查询观测 | ✅ Trace | | | | | |
 
@@ -142,6 +144,27 @@ var cursor = await queryRepo.QueryCursorPageAsync(
     new CursorPageSpec(nameof(User.Id), AfterValue: lastId, Take: 20));
 ```
 
+### 4.5 多库接入
+
+同一进程接入多个独立库（可异构），每库独立容器与事务上下文：
+
+```csharp
+services.AddMultiDatabase(m =>
+{
+    m.Add("orders", s => s.AddDapperProMaxMySql(
+        o => o.ConnectionStrings.Primary = "Server=db1;Database=orders;"));
+    m.Add("audit", s => s.AddDapperProMaxSqlite(
+        o => o.ConnectionStrings.Primary = "Data Source=audit.db;"));
+});
+
+// 按名取库，在作用域内解析该库的仓储 / UoW
+var registry = sp.GetRequiredService<IDatabaseRegistry>();
+await using var scope = registry.Get("orders").CreateScope();
+var repo = scope.ServiceProvider.GetRequiredService<IRepository<Order, long>>();
+```
+
+两库同时开启事务时各自持有独立会话，不会相互覆盖。详见[使用方案](docs/usage-guide.md) §9.1。
+
 ---
 
 ## 5. 文档
@@ -156,7 +179,7 @@ var cursor = await queryRepo.QueryCursorPageAsync(
 
 ```bash
 dotnet build Dapper.ProMax.slnx        # 0 警告 0 错误
-dotnet test  Dapper.ProMax.slnx        # 109 单测通过；集成测试需 Docker
+dotnet test  Dapper.ProMax.slnx        # 131 单测通过 / 2 集成跳过；集成测试需 Docker
 ```
 
 集成测试默认跳过，设置环境变量 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 并确保本机 Docker 可用后执行。
