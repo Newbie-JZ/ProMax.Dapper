@@ -44,7 +44,7 @@ Dapper.ProMax.slnx
 | `Abstractions` | 会话 / 工作单元 / 缓存 / 批量 / 路由等接口 |
 | `Session` | `DbSession`、`UnitOfWork`、保存点、连接路由、`ConnectionFactoryBase` |
 | `Crud` | 仓储、SqlBuilder、`SqlTemplateCache`、谓词驱动的查询仓储 |
-| `Query` | 谓词系统与分页（偏移 / 键集游标） |
+| `Query` | 谓词系统、分页（偏移 / 键集游标）、链式查询构造器与表达式编译器 |
 | `Mapping` | 元数据、注解、类型映射、`IMappingRegistry`、审计字段、雪花 ID 配置相关注解 |
 | `Bulk` | `BulkExecutorBase`、通用批量执行器、批量选项 |
 | `Caching` | 内存缓存、声明式缓存上下文、缓存失效 |
@@ -65,6 +65,8 @@ Dapper.ProMax.slnx
 | 声明式事务 + 整单元重试 | ✅ | | | | | |
 | 通用 CRUD 仓储 | ✅ | | | | | |
 | 谓词系统（lambda 类型安全） | ✅ | | | | | |
+| 链式查询（Where/排序/投影/JOIN/聚合） | ✅ | | | | | |
+| 扩展写语义（列更新 CAS / 条件删除 / 软删） | ✅ | | | | | |
 | 偏移分页 + 键集游标分页 | ✅ | | | | | |
 | 批量 INSERT / UPSERT / UPDATE / DELETE | ✅ | LOAD DATA 加速 | ON CONFLICT | COPY 加速 | | |
 | 读写分离路由 | ✅ | ✅ | | ✅ | | |
@@ -72,6 +74,7 @@ Dapper.ProMax.slnx
 | 声明式 `[Cacheable]` | ✅ | | | | | |
 | 逻辑删除 / 多租户 / 乐观锁 | ✅ | | | | | |
 | SQL 安全门禁 / 字段策略 | ✅ | | | | | |
+| 厂商异常翻译（中立 503 异常） | ✅ 契约 | ✅ 实现 | | | | |
 | 雪花 ID / 通用实体基类 | ✅ | | | | | |
 | 分库分表路由 | | | | | | ✅ |
 | 慢查询观测 | ✅ Trace | | | | | |

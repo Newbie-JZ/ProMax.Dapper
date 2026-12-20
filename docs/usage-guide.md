@@ -358,3 +358,113 @@ services.Configure<SlowQuerySettings>(o =>
     o.EventName = "SlowQueryDetected";
 });
 ```
+
+---
+
+## 12. 链式查询与扩展写语义
+
+> 适合复杂动态查询（投影、JOIN、聚合）。简单条件仍推荐第 3 章谓词系统，二者并存、各有适用场景。
+
+### 12.1 入口与契约
+
+```csharp
+// DI 已默认注册 IQueryFactory（scoped）；IExtendedRepository<> 为开放式泛型注册
+public sealed class ReportService(
+    IQueryFactory queries,
+    IExtendedRepository<Order> extended)
+{
+    // queries.Query<T>()        —— 默认排除软删行
+    // queries.QueryIgnoringSoftDelete<T>() —— 含软删行（仅登记的豁免路径）
+}
+```
+
+### 12.2 链式查询
+
+```csharp
+// 过滤 + 排序 + 跳过/取数
+var rows = await queries.Query<Order>()
+    .Where(x => x.Score >= 60)
+    .OrderByDescending(x => x.Score)
+    .Skip(20).Take(10)
+    .ToListAsync();
+
+// 终止方法：FirstAsync / AnyAsync / CountAsync（均支持带 predicate 重载）
+var top = await queries.Query<Order>().FirstAsync(x => x.Score > 90);
+var count = await queries.Query<Order>().CountAsync();
+
+// 投影 + 去重（投影后不得再接 Where/OrderBy）
+var names = await queries.Query<Order>()
+    .Where(x => x.Score > 60)
+    .Select(x => x.Name)
+    .Distinct()
+    .ToListAsync();
+
+// 聚合
+var max = await queries.Query<Order>().MaxAsync(x => x.Score);
+```
+
+### 12.3 内连接（双表段）
+
+```csharp
+// InnerJoin 后进入双表段：Where/OrderBy/OrderByDescending/Take/Select 用双参表达式
+var rows = await queries.Query<Order>()
+    .InnerJoin<Customer>((o, c) => o.CustomerId == c.Id)
+    .Where((o, c) => c.Region == "华东")
+    .OrderByDescending((o, c) => o.Score)
+    .Select((o, c) => new { OrderNo = o.OrderNo, CustomerName = c.Name })
+    .ToListAsync();
+```
+
+> 双表段只提供上述操作，终止在投影段完成。所有表达式值走参数化，列名/表名走方言引用。
+
+### 12.4 软删绕过
+
+```csharp
+// 默认查询自动排除软删行；需要查全量时显式绕过
+var all = await queries.QueryIgnoringSoftDelete<Order>().CountAsync();
+```
+
+### 12.5 扩展写语义
+
+```csharp
+// 表达式列更新（CAS）：可引用参数做推进，不施加版本条件、不自增版本
+var affected = await extended.UpdateColumnsAsync(
+    x => new Order { AttemptCount = x.AttemptCount + 1 },
+    x => x.Id == orderId,
+    updatedAt: DateTime.UtcNow);
+// affected == 0 表示条件未命中，调用方据此回滚/重试
+
+// 条件硬删除（软删请用 IRepository.DeleteAsync）
+await extended.DeleteAsync(x => x.Id == orderId);
+
+// 带审计人的软删：置软删标记 + 版本自增 + 审计时间 + 审计人（若实体有对应列）
+await extended.SoftDeleteAsync(order, actorId: 99);
+```
+
+### 12.6 厂商异常翻译
+
+核心库只定义 `IFaultGuard` 契约与中立 `TruthSourceUnavailableException`（对应 503 `truth_source_unavailable`）；具体实现由数据库 Provider 提供，避免核心绑定具体驱动。
+
+```csharp
+// MySQL Provider 已默认注册 MySqlFaultGuard（TryAdd，尊重宿主自定义）
+public sealed class SnapshotLoader(IFaultGuard guard)
+{
+    public Task<Snapshot> LoadAsync(CancellationToken ct) =>
+        guard.ExecuteAsync(async () =>
+        {
+            // 存储故障（MySqlException / Timeout / OperationCanceled）→ TruthSourceUnavailableException
+            // 业务异常原样穿透
+            return await /* ... */;
+        }, ct);
+}
+```
+
+### 12.7 能力边界
+
+| 项 | 说明 |
+|---|---|
+| 投影段 | 仅 Distinct + 终止方法；投影后禁 Where/OrderBy |
+| 双表段 | 仅 Where/OrderBy/OrderByDescending/Take/Select，无终止方法 |
+| 表达式支持 | 比较、逻辑（&&/||/!）、Contains/StartsWith/EndsWith、ToLower/ToUpper、算术、闭包取值 |
+| 软删 | 默认自动过滤；JOIN 场景软删条件带主表别名前缀 |
+| JOIN 限制 | 当前支持 INNER JOIN 双表；更多表需多次连接或手写 SQL |

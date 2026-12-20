@@ -30,8 +30,8 @@ Dapper.ProMax 采用「**纯抽象主库 + 能力 Provider**」架构。主库�
 |---|---|---|
 | **抽象层** | `Abstractions` | `IDbSession`、`IUnitOfWork`、`IQueryCache`、`IBulkExecutor`、`IConnectionFactory`、`IConnectionRouter` 等契约 |
 | **会话层** | `Session` | `DbSession`（连接 + 事务 + 保存点 + 缓存 + 拦截 + 门禁）、`UnitOfWork`、`SavepointStack`、`ConnectionFactoryBase`（连接串选择 + 慢查询装饰基类） |
-| **数据访问层** | `Crud` | `Repository`（基础 CRUD）、`QueryRepository`（谓词 + 分页）、`SqlBuilder`（SQL 生成）、`SqlTemplateCache`（静态 SQL 模板缓存） |
-| **查询构建层** | `Query` | 谓词编译（`QueryPredicate` → 参数化 WHERE）、分页规格 |
+| **数据访问层** | `Crud` | `Repository`（基础 CRUD）、`QueryRepository`（谓词 + 分页）、`ExtendedRepository`（列更新 CAS / 条件删除 / 软删）、`SqlBuilder`（SQL 生成）、`SqlTemplateCache`（静态 SQL 模板缓存） |
+| **查询构建层** | `Query` | 谓词编译（`QueryPredicate` → 参数化 WHERE）、分页规格、链式查询构造器（`IQuery` / `IQueryFactory`）、表达式编译器（`ExpressionCompiler` / `JoinVisitor`） |
 | **映射层** | `Mapping` | `EntityMetadata`（列元数据投影）、`ReflectionMetadataProvider`、`ConventionTypeMap`、注解体系、审计字段 |
 | **批量层** | `Bulk` | `BulkExecutorBase`（分批/插入/Upsert/更新/删除通用逻辑）、`GenericBulkExecutor`（方言无关默认）、批量选项；Provider 仅覆写快速路径与 Upsert 差异 hook |
 | **缓存层** | `Caching` | `MemoryQueryCache`（零依赖）、声明式缓存上下文、标签失效 |
@@ -144,6 +144,7 @@ lambda (x => x.Score > 50)
 | 新缓存后端 | `IQueryCache` | Memcached / 分布式缓存 |
 | 慢查询输出 | `ISlowQuerySink` | 结构化日志 / APM |
 | SQL 门禁策略 | `ISqlGuard` | 自定义规则 |
+| 厂商异常翻译 | `IFaultGuard` / `TruthSourceUnavailableException` | 新数据库 Provider 的故障翻译 |
 | 租户来源 | `ITenantProvider` | 从 Claims / Header 取租户 |
 | 类型处理器 | `TypeHandlerRegistry` / Dapper `TypeHandler<T>` | 自定义列类型 |
 | 分片策略 | `IShardingRouter` / `ShardingRule` | 自定义分片算法 |

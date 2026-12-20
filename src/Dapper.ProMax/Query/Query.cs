@@ -140,7 +140,7 @@ internal sealed class Query<T> : IQuery<T> where T : class
     /// <inheritdoc />
     public Task<TResult?> MaxAsync<TResult>(Expression<Func<T, TResult>> selector)
         => _session.ExecuteScalarAsync<TResult?>(
-            new CommandSpec(_state.BuildMax(selector), _state.Parameters), default);
+            new CommandSpec(_state.BuildMax(selector), _state.Parameters), CancellationToken.None);
 
     private Task<T?> FirstCoreAsync(CancellationToken ct)
         => _session.QueryFirstOrDefaultAsync<T>(
