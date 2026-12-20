@@ -42,14 +42,51 @@ internal sealed class WriteFactory : IWriteFactory
     public IExtendedRepository<T> Extended<T>() where T : class
         => new ExtendedRepository<T>(_session, _metadataProvider, _dialect);
 
-    public async Task InsertAsync<T>(T entity, CancellationToken ct = default) where T : class
+    public Task InsertAsync(object entity, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return DispatchCore(InsertCoreMethod, entity, ct);
+    }
+
+    public Task UpdateAsync(object entity, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        return DispatchCore(UpdateCoreMethod, entity, ct);
+    }
+
+    private static readonly System.Reflection.MethodInfo InsertCoreMethod =
+        typeof(WriteFactory).GetMethod(nameof(InsertCore),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+    private static readonly System.Reflection.MethodInfo UpdateCoreMethod =
+        typeof(WriteFactory).GetMethod(nameof(UpdateCore),
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+
+    private Task DispatchCore(System.Reflection.MethodInfo core, object entity, CancellationToken ct)
+    {
+        var task = (Task)core.MakeGenericMethod(entity.GetType()).Invoke(this, new object[] { entity, ct })!;
+        return UnwrapAsync(task);
+    }
+
+    private static async Task UnwrapAsync(Task task)
+    {
+        try
+        {
+            await task.ConfigureAwait(false);
+        }
+        catch (System.Reflection.TargetInvocationException ex) when (ex.InnerException is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+        }
+    }
+
+    private async Task InsertCore<T>(T entity, CancellationToken ct) where T : class
         => await _faultGuard.ExecuteAsync(async () =>
         {
             await Repo<T>().InsertAsync(entity, ct).ConfigureAwait(false);
             return 0;
         }, ct).ConfigureAwait(false);
 
-    public async Task UpdateAsync<T>(T entity, CancellationToken ct = default) where T : class
+    private async Task UpdateCore<T>(T entity, CancellationToken ct) where T : class
         => await _faultGuard.ExecuteAsync(async () =>
         {
             await Repo<T>().UpdateAsync(entity, ct).ConfigureAwait(false);

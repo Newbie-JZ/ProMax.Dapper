@@ -24,9 +24,9 @@ public interface IWriteFactory
     /// <typeparam name="T">实体类型。</typeparam>
     IExtendedRepository<T> Extended<T>() where T : class;
 
-    /// <summary>插入实体（类型从参数推断，内部委托强类型仓储，写故障经 IFaultGuard 翻译）。</summary>
-    Task InsertAsync<T>(T entity, CancellationToken ct = default) where T : class;
+    /// <summary>插入实体（运行时按实际类型分发到强类型仓储，写故障经 IFaultGuard 翻译）。</summary>
+    Task InsertAsync(object entity, CancellationToken ct = default);
 
-    /// <summary>更新实体（类型从参数推断，含乐观锁 CAS，写故障经 IFaultGuard 翻译）。</summary>
-    Task UpdateAsync<T>(T entity, CancellationToken ct = default) where T : class;
+    /// <summary>更新实体（运行时按实际类型分发，含乐观锁 CAS，写故障经 IFaultGuard 翻译）。</summary>
+    Task UpdateAsync(object entity, CancellationToken ct = default);
 }

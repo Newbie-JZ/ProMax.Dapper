@@ -58,4 +58,17 @@ public sealed class WriteFactoryGuardTests
 
         await Should.ThrowAsync<TruthSourceUnavailableException>(() => factory.InsertAsync(entity));
     }
+    [Fact]
+    public async Task 非泛型InsertAsync按实际类型取表名()
+    {
+        var session = new FakeSession();
+        var guard = new ConfigurableFaultGuard(Options.Create(new FaultGuardOptions()));
+        var factory = CreateFactory(session, guard);
+        EntityBase<long> entity = new VersionedSample { Id = 1, RowVersion = 1 }; // 基类引用
+        await factory.InsertAsync(entity);
+
+        session.Commands.ShouldNotBeEmpty();
+        session.Commands[0].Sql.ShouldContain("INSERT INTO ");
+    }
+
 }
