@@ -17,6 +17,7 @@ public sealed class UnitOfWork : IUnitOfWork
     private readonly IReadOnlyList<ISqlInterceptor> _interceptors;
     private readonly SlowQueryOptions _slowOptions;
     private readonly IDbSession _fallbackSession;
+    private readonly string _database;
 
     /// <summary>创建工作单元。</summary>
     /// <param name="factory">连接工厂。</param>
@@ -26,6 +27,7 @@ public sealed class UnitOfWork : IUnitOfWork
     /// <param name="interceptors">SQL 拦截器。</param>
     /// <param name="slowOptions">慢查询选项。</param>
     /// <param name="fallbackSession">无环境事务时使用的非事务会话。</param>
+    /// <param name="database">数据库标识；为空表示默认库（保持单库兼容）。</param>
     public UnitOfWork(
         IConnectionFactory factory,
         IConnectionRouter router,
@@ -33,7 +35,8 @@ public sealed class UnitOfWork : IUnitOfWork
         IQueryCache? cache,
         IReadOnlyList<ISqlInterceptor> interceptors,
         SlowQueryOptions slowOptions,
-        IDbSession fallbackSession)
+        IDbSession fallbackSession,
+        DatabaseIdentity? database = null)
     {
         _factory = factory;
         _router = router;
@@ -42,16 +45,17 @@ public sealed class UnitOfWork : IUnitOfWork
         _interceptors = interceptors;
         _slowOptions = slowOptions;
         _fallbackSession = fallbackSession;
+        _database = database?.Name ?? AmbientSessionContext.DefaultDatabase;
     }
 
     /// <inheritdoc />
-    public IDbSession Current => AmbientSessionContext.Current?.Session ?? _fallbackSession;
+    public IDbSession Current => AmbientSessionContext.Get(_database)?.Session ?? _fallbackSession;
 
     /// <inheritdoc />
     public IUnitOfWorkScope Begin(TransactionOptions? options = null)
     {
         var option = options ?? new TransactionOptions();
-        var ambient = AmbientSessionContext.Current;
+        var ambient = AmbientSessionContext.Get(_database);
         var action = PropagationResolver.Resolve(option.Propagation, ambient is not null);
 
         switch (action)
@@ -65,35 +69,35 @@ public sealed class UnitOfWork : IUnitOfWork
 
             case PropagationAction.Join when ambient is not null && ambient.Session.HasAmbientTransaction:
             case PropagationAction.Nested:
-            {
-                if (ambient is null) throw new InvalidOperationException("Nested 传播要求存在环境事务。");
-                var name = ambient.Savepoints.Push();
-                var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
-                AmbientSessionContext.Current = frame;
-                return new UnitOfWorkScope(frame, isRoot: false, savepointName: name, restoreFrame: ambient);
-            }
+                {
+                    if (ambient is null) throw new InvalidOperationException("Nested 传播要求存在环境事务。");
+                    var name = ambient.Savepoints.Push();
+                    var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
+                    AmbientSessionContext.Set(_database, frame);
+                    return new UnitOfWorkScope(frame, isRoot: false, savepointName: name, restoreFrame: ambient, _database);
+                }
 
             case PropagationAction.Join when ambient is not null:
-            {
-                // 外层帧无事务：共享会话，不建保存点；回调交回外层。
-                var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
-                AmbientSessionContext.Current = frame;
-                return new UnitOfWorkScope(frame, isRoot: false, savepointName: null, restoreFrame: ambient);
-            }
+                {
+                    // 外层帧无事务：共享会话，不建保存点；回调交回外层。
+                    var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
+                    AmbientSessionContext.Set(_database, frame);
+                    return new UnitOfWorkScope(frame, isRoot: false, savepointName: null, restoreFrame: ambient, _database);
+                }
 
             case PropagationAction.Suspend:
             case PropagationAction.Skip:
-            {
-                var connection = _factory.Create();
-                var session = new DbSession(
-                    connection, null, _factory, _router, _cache, _interceptors, _slowOptions,
-                    ownsConnection: true, ownsTransaction: false);
-                var frame = new SessionFrame(session, new SavepointStack(connection, null), null);
-                AmbientSessionContext.Current = frame;
-                return new UnitOfWorkScope(
-                    frame, isRoot: true, savepointName: null,
-                    restoreFrame: action == PropagationAction.Suspend ? ambient : null);
-            }
+                {
+                    var connection = _factory.Create();
+                    var session = new DbSession(
+                        connection, null, _factory, _router, _cache, _interceptors, _slowOptions,
+                        ownsConnection: true, ownsTransaction: false);
+                    var frame = new SessionFrame(session, new SavepointStack(connection, null), null);
+                    AmbientSessionContext.Set(_database, frame);
+                    return new UnitOfWorkScope(
+                        frame, isRoot: true, savepointName: null,
+                        restoreFrame: action == PropagationAction.Suspend ? ambient : null, database: _database);
+                }
 
             default:
                 throw new InvalidOperationException($"无法处理传播动作 {action}。");
@@ -140,7 +144,7 @@ public sealed class UnitOfWork : IUnitOfWork
     public async Task AfterCommitAsync(Func<CancellationToken, Task> callback, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(callback);
-        var frame = AmbientSessionContext.Current;
+        var frame = AmbientSessionContext.Get(_database);
         if (frame is null)
         {
             await callback(ct).ConfigureAwait(false);
@@ -164,7 +168,7 @@ public sealed class UnitOfWork : IUnitOfWork
             connection, transaction, _factory, _router, _cache, _interceptors, _slowOptions,
             ownsConnection: true, ownsTransaction: true);
         var frame = new SessionFrame(session, new SavepointStack(connection, transaction), null);
-        AmbientSessionContext.Current = frame;
-        return new UnitOfWorkScope(frame, isRoot: true, savepointName: null, restoreFrame: suspended);
+        AmbientSessionContext.Set(_database, frame);
+        return new UnitOfWorkScope(frame, isRoot: true, savepointName: null, restoreFrame: suspended, _database);
     }
 }

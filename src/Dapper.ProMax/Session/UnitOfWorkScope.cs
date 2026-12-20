@@ -14,18 +14,21 @@ public sealed class UnitOfWorkScope : IUnitOfWorkScope
     private readonly bool _isRoot;
     private readonly string? _savepointName;
     private readonly SessionFrame? _restoreFrame;
+    private readonly string _database;
     private bool _completed;
 
     internal UnitOfWorkScope(
         SessionFrame frame,
         bool isRoot,
         string? savepointName,
-        SessionFrame? restoreFrame)
+        SessionFrame? restoreFrame,
+        string? database = null)
     {
         _frame = frame;
         _isRoot = isRoot;
         _savepointName = savepointName;
         _restoreFrame = restoreFrame;
+        _database = database ?? AmbientSessionContext.DefaultDatabase;
     }
 
     /// <inheritdoc />
@@ -80,7 +83,7 @@ public sealed class UnitOfWorkScope : IUnitOfWorkScope
     public ValueTask DisposeAsync()
     {
         // AsyncLocal 的赋值必须在同步段完成，否则异步方法返回时执行上下文回退，外层会看到陈旧帧。
-        AmbientSessionContext.Current = _restoreFrame;
+        AmbientSessionContext.Set(_database, _restoreFrame);
         if (_completed) return ValueTask.CompletedTask;
         return DisposeCoreAsync();
     }

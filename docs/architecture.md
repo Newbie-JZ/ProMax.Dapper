@@ -134,6 +134,26 @@ lambda (x => x.Score > 50)
 
 > 设计依据与逐阶段实施记录见 [重构设计](refactoring-design.md)。
 
+### 3.8 多库接入
+
+**决策**：同一进程接入多个独立数据库时，采用「**每库独立子容器 + 环境帧按库隔离**」，而非在单一容器里注册多套同契约服务。
+
+```
+宿主容器
+  └─ IDatabaseRegistry（单例）
+       ├─ "orders" → 子容器 A：IDbSession / IUnitOfWork / 方言 / 工厂 / 批量 / 缓存
+       └─ "audit"  → 子容器 B：IDbSession / IUnitOfWork / 方言 / 工厂 / 批量 / 缓存
+```
+
+**关键机制**：
+- `AddMultiDatabase` 为每个库构建独立 `ServiceProvider`，注入 `DatabaseIdentity(name)`；`UnitOfWork` / `AmbientDbSession` 据此把事务帧写入 `AmbientSessionContext` 的**按库命名槽**（`Get(name)` / `Set(name, frame)`），旧 `Current` 属性保留为默认库别名。
+- 由此杜绝"两库同时开事务时后开者覆盖先开者 frame"的串库缺陷；`Current` 指向本库会话。
+- 默认单库注册路径不注入 `DatabaseIdentity`，`UnitOfWork` 回落到默认槽，行为与改动前一致。
+
+**收益**：支持异构库（MySQL + SQLite 并存）、库间方言/缓存/事务完全隔离；注册表按名解析，未知名称抛 `KeyNotFoundException`。
+
+**取舍**：子容器不共享宿主容器的单例（如自定义缓存需在各库分别注册）；多库适用于"独立库实例"，库内读写分离与分表路由仍走既有机制。
+
 ---
 
 ## 4. 扩展点
@@ -188,7 +208,7 @@ tests/
 | 项 | 说明 |
 |---|---|
 | SQL 安全门禁 | 基于文本正则，非 SQL 语义解析；作误操作兜底，不替代数据库权限控制 |
-| 分库分表 | 提供路由解析；多数据源连接切换由宿主按 `DataSourceIndex` 实现 |
+| 分库分表 | 提供路由解析；库内分表的数据源切换由宿主按 `DataSourceIndex` 实现；跨库实例隔离见 §3.8 多库接入 |
 | 多映射 | 1:N 关联去重水化尚未接入 |
 | Source Generator | 元数据预计算 + SQL 模板缓存 + 拦截器反射缓存已实现，编译期源生成未接入 |
 | XML SQL 热重载 | 未接入，与纯抽象架构不契合 |

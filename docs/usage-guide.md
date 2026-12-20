@@ -325,6 +325,53 @@ var location = router.Route("t_order", userId);
 ```
 
 > 当前提供路由解析能力；数据源的实际多连接切换需宿主按 `DataSourceIndex` 选择连接串。
+> 若需在同一进程内同时接入多个独立数据库（含异构库），用下一节的**多库接入**。
+
+---
+
+## 9.1 多库接入
+
+同一进程内接入多个数据库时，每个库拥有**独立的服务容器与事务上下文**，互不串扰。适用于业务库 + 审计库、多租户分库、异构库（如 MySQL + SQLite）并存。
+
+```csharp
+services.AddMultiDatabase(m =>
+{
+    // 每个库独立装配 Provider（方言 / 连接工厂 / 批量执行器各自隔离）
+    m.Add("orders", s => s.AddDapperProMaxMySql(
+        o => o.ConnectionStrings.Primary = "Server=db1;Database=orders;"));
+    m.Add("audit", s => s.AddDapperProMaxSqlite(
+        o => o.ConnectionStrings.Primary = "Data Source=audit.db;"));
+});
+
+// 解析注册表，按名称取库
+var registry = sp.GetRequiredService<IDatabaseRegistry>();
+var orders = registry.Get("orders");
+
+// 在一个作用域内解析该库的仓储 / 会话 / 工作单元
+await using var scope = orders.CreateScope();
+var repo = scope.ServiceProvider.GetRequiredService<IRepository<Order>>();
+var uow = scope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+```
+
+**事务隔离**：每个库通过注入的 `DatabaseIdentity` 将事务帧写入独立的 `AmbientSessionContext` 槽。即便两个库同时开启事务，各自的 `IUnitOfWork.Current` 也只指向本库会话，不会相互覆盖。
+
+```csharp
+// 在委托内执行，作用域自动创建与释放
+var total = await registry.Get("audit").ExecuteAsync(async (dbSp, ct) =>
+    await dbSp.GetRequiredService<IQueryRepository<AuditLog>>().CountAsync(ct: ct));
+```
+
+**行为约定**：
+
+| 场景 | 行为 |
+|---|---|
+| 名称未注册 | `Get` 抛 `KeyNotFoundException`；`TryGet` 返回 `false` |
+| 重复名称 | 注册时抛 `ArgumentException`（大小写敏感） |
+| 零个库 | `AddMultiDatabase` 抛 `ArgumentException` |
+| 生命周期 | 子容器随宿主容器释放；作用域由调用方创建/释放 |
+| 默认单库 | 不走注册表，行为与改动前完全一致（向后兼容） |
+
+> 多库解决的是"多个独立库实例"；单个库内的读写分离见第 8 节，库内分表路由见第 9 节。三者可叠加。
 
 ---
 
