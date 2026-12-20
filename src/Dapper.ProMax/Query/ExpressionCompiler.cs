@@ -156,8 +156,10 @@ internal sealed class ExpressionCompiler
                                           or ExpressionType.Multiply or ExpressionType.Divide:
                 var op = b.NodeType switch
                 {
-                    ExpressionType.Add => "+", ExpressionType.Subtract => "-",
-                    ExpressionType.Multiply => "*", _ => "/"
+                    ExpressionType.Add => "+",
+                    ExpressionType.Subtract => "-",
+                    ExpressionType.Multiply => "*",
+                    _ => "/"
                 };
                 return $"({CompileValue(b.Left, bag, prefix + "l")} {op} {CompileValue(b.Right, bag, prefix + "r")})";
             case UnaryExpression u when u.NodeType is ExpressionType.Convert or ExpressionType.ConvertChecked:

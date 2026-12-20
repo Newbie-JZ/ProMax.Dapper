@@ -40,35 +40,35 @@ public sealed class FieldPredicate<T> : QueryPredicate<T> where T : class
             case CompareOperator.IsNotNull:
                 return $"{quoted} IS NOT NULL";
             case CompareOperator.In:
-            {
-                if (_value is not IEnumerable values || _value is string)
                 {
-                    throw new ArgumentException("IN 谓词的值必须是集合（字符串除外）。", nameof(_value));
+                    if (_value is not IEnumerable values || _value is string)
+                    {
+                        throw new ArgumentException("IN 谓词的值必须是集合（字符串除外）。", nameof(_value));
+                    }
+                    var names = new List<string>();
+                    foreach (var item in values)
+                    {
+                        names.Add("@" + bag.Add(item));
+                    }
+                    if (names.Count == 0) return "1 = 0"; // 空集合永不匹配
+                    return $"{quoted} IN ({string.Join(", ", names)})";
                 }
-                var names = new List<string>();
-                foreach (var item in values)
-                {
-                    names.Add("@" + bag.Add(item));
-                }
-                if (names.Count == 0) return "1 = 0"; // 空集合永不匹配
-                return $"{quoted} IN ({string.Join(", ", names)})";
-            }
             default:
-            {
-                var name = bag.Add(_value);
-                var symbol = _op switch
                 {
-                    CompareOperator.Equal => "=",
-                    CompareOperator.NotEqual => "<>",
-                    CompareOperator.GreaterThan => ">",
-                    CompareOperator.GreaterThanOrEqual => ">=",
-                    CompareOperator.LessThan => "<",
-                    CompareOperator.LessThanOrEqual => "<=",
-                    CompareOperator.Like => "LIKE",
-                    _ => throw new ArgumentOutOfRangeException(nameof(_op), _op, "不支持的比较运算符。")
-                };
-                return $"{quoted} {symbol} @{name}";
-            }
+                    var name = bag.Add(_value);
+                    var symbol = _op switch
+                    {
+                        CompareOperator.Equal => "=",
+                        CompareOperator.NotEqual => "<>",
+                        CompareOperator.GreaterThan => ">",
+                        CompareOperator.GreaterThanOrEqual => ">=",
+                        CompareOperator.LessThan => "<",
+                        CompareOperator.LessThanOrEqual => "<=",
+                        CompareOperator.Like => "LIKE",
+                        _ => throw new ArgumentOutOfRangeException(nameof(_op), _op, "不支持的比较运算符。")
+                    };
+                    return $"{quoted} {symbol} @{name}";
+                }
         }
     }
 }

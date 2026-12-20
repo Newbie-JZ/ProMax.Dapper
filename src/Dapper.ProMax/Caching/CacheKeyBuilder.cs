@@ -35,40 +35,40 @@ public static class CacheKeyBuilder
             case null:
                 break;
             case DynamicParameters dynamicParameters:
-            {
-                foreach (var name in dynamicParameters.ParameterNames.OrderBy(n => n, StringComparer.Ordinal))
                 {
-                    builder.Append(name).Append('=')
-                        .Append(Format(dynamicParameters.Get<object?>(name))).Append('\u001E');
+                    foreach (var name in dynamicParameters.ParameterNames.OrderBy(n => n, StringComparer.Ordinal))
+                    {
+                        builder.Append(name).Append('=')
+                            .Append(Format(dynamicParameters.Get<object?>(name))).Append('\u001E');
+                    }
+                    break;
                 }
-                break;
-            }
             case System.Collections.IDictionary dictionary:
-            {
-                // 必须走 IDictionary.GetEnumerator()：泛型 Dictionary<TKey,TValue> 的 IEnumerable<T>
-                // 产出的是 KeyValuePair，Cast<DictionaryEntry>() 会抛 InvalidCastException。
-                var entries = new List<DictionaryEntry>();
-                foreach (DictionaryEntry entry in dictionary) entries.Add(entry);
-                foreach (var entry in entries.OrderBy(
-                             e => Convert.ToString(e.Key, CultureInfo.InvariantCulture), StringComparer.Ordinal))
                 {
-                    builder.Append(Convert.ToString(entry.Key, CultureInfo.InvariantCulture)).Append('=')
-                        .Append(Format(entry.Value)).Append('\u001E');
+                    // 必须走 IDictionary.GetEnumerator()：泛型 Dictionary<TKey,TValue> 的 IEnumerable<T>
+                    // 产出的是 KeyValuePair，Cast<DictionaryEntry>() 会抛 InvalidCastException。
+                    var entries = new List<DictionaryEntry>();
+                    foreach (DictionaryEntry entry in dictionary) entries.Add(entry);
+                    foreach (var entry in entries.OrderBy(
+                                 e => Convert.ToString(e.Key, CultureInfo.InvariantCulture), StringComparer.Ordinal))
+                    {
+                        builder.Append(Convert.ToString(entry.Key, CultureInfo.InvariantCulture)).Append('=')
+                            .Append(Format(entry.Value)).Append('\u001E');
+                    }
+                    break;
                 }
-                break;
-            }
             default:
-            {
-                var type = parameters.GetType();
-                foreach (var property in type.GetProperties()
-                             .Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
-                             .OrderBy(p => p.Name, StringComparer.Ordinal))
                 {
-                    builder.Append(property.Name).Append('=')
-                        .Append(Format(property.GetValue(parameters))).Append('\u001E');
+                    var type = parameters.GetType();
+                    foreach (var property in type.GetProperties()
+                                 .Where(p => p.CanRead && p.GetIndexParameters().Length == 0)
+                                 .OrderBy(p => p.Name, StringComparer.Ordinal))
+                    {
+                        builder.Append(property.Name).Append('=')
+                            .Append(Format(property.GetValue(parameters))).Append('\u001E');
+                    }
+                    break;
                 }
-                break;
-            }
         }
     }
 

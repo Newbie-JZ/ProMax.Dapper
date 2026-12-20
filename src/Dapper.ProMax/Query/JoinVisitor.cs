@@ -44,11 +44,16 @@ internal sealed class JoinVisitor
             case BinaryExpression b:
                 var op = b.NodeType switch
                 {
-                    ExpressionType.AndAlso => "AND", ExpressionType.OrElse => "OR",
-                    ExpressionType.Equal => "=", ExpressionType.NotEqual => "<>",
-                    ExpressionType.GreaterThan => ">", ExpressionType.GreaterThanOrEqual => ">=",
-                    ExpressionType.LessThan => "<", ExpressionType.LessThanOrEqual => "<=",
-                    ExpressionType.Add => "+", ExpressionType.Subtract => "-",
+                    ExpressionType.AndAlso => "AND",
+                    ExpressionType.OrElse => "OR",
+                    ExpressionType.Equal => "=",
+                    ExpressionType.NotEqual => "<>",
+                    ExpressionType.GreaterThan => ">",
+                    ExpressionType.GreaterThanOrEqual => ">=",
+                    ExpressionType.LessThan => "<",
+                    ExpressionType.LessThanOrEqual => "<=",
+                    ExpressionType.Add => "+",
+                    ExpressionType.Subtract => "-",
                     _ => throw new NotSupportedException($"Join 谓词不支持：{b.NodeType}")
                 };
                 return $"({Visit(b.Left)} {op} {Visit(b.Right)})";
