@@ -170,6 +170,9 @@ lambda (x => x.Score > 50)
 | 分片策略 | `IShardingRouter` / `ShardingRule` | 自定义分片算法 |
 | ID 生成 | `ISnowflakeIdGenerator` | 自定义分布式 ID |
 | SQL 拦截 | `ISqlInterceptor` | 审计 / 脱敏 |
+| SQL 运行时统计 | `ISqlStatistics` / `SqlStatisticsInterceptor` | 热点 SQL / N+1 诊断 |
+| 连接泄漏告警 | `IConnectionLeaseSink` / `IConnectionLeaseTracker` | 结构化日志 / APM |
+| 空闲连接探活 | `IdleProbeOptions` | 长空闲会话防死连接 |
 
 扩展方式统一为 DI 注册 + `Replace` 覆盖默认实现，无需修改主库代码。
 
@@ -190,7 +193,7 @@ tests/
 
 - SQLite Provider 使用内存库做端到端验证，无需外部依赖
 - 集成测试通过 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 开启
-- 当前规模：131 单元测试通过，2 集成测试按设计跳过（含多库接入新增 9 项）
+- 当前规模：149 单元测试通过，2 集成测试按设计跳过（含多库接入 9 项、连接健康与统计 18 项）
 
 ---
 

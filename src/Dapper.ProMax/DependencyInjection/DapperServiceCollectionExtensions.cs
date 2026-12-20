@@ -62,6 +62,12 @@ public static class DapperServiceCollectionExtensions
         services.TryAddSingleton(sp => new EntityQueryPolicy(sp.GetService<ITenantProvider>()));
         services.AddOptions<SqlGuardOptions>();
         services.TryAddSingleton<ISqlGuard, SqlGuard>();
+        // 连接泄漏检测：默认关闭的零开销诊断，宿主可配置阈值并替换告警输出口。
+        services.AddOptions<LeakDetectionOptions>();
+        services.TryAddSingleton<IConnectionLeaseSink, TraceConnectionLeaseSink>();
+        services.TryAddSingleton<IConnectionLeaseTracker>(sp => new ConnectionLeaseTracker(
+            sp.GetRequiredService<IOptions<LeakDetectionOptions>>().Value,
+            sp.GetRequiredService<IConnectionLeaseSink>()));
         // 可配置异常适配：默认只翻译驱动无关故障；数据库 Provider 追加厂商规则。
         services.AddOptions<FaultGuardOptions>();
         services.TryAddSingleton<IFaultGuard, ConfigurableFaultGuard>();
@@ -91,7 +97,10 @@ public static class DapperServiceCollectionExtensions
             var interceptors = sp.GetRequiredService<IReadOnlyList<ISqlInterceptor>>();
             var slow = sp.GetRequiredService<SlowQueryOptions>();
             var guard = sp.GetRequiredService<ISqlGuard>();
-            return new DbSession(factory.Create(), null, factory, router, cache, interceptors, slow, guard: guard);
+            var idleProbe = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value.IdleProbe;
+            var leaseTracker = sp.GetRequiredService<IConnectionLeaseTracker>();
+            return new DbSession(factory.Create(), null, factory, router, cache, interceptors, slow,
+                guard: guard, idleProbe: idleProbe, leaseTracker: leaseTracker);
         });
 
         services.AddScoped<IUnitOfWork, UnitOfWork>();

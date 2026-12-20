@@ -26,4 +26,10 @@ public sealed class PostgreSqlConnectionTuning
 
     /// <summary>命令默认超时（秒），默认 30。</summary>
     public int Timeout { get; set; } = 30;
+
+    /// <summary>
+    /// 连接闲置超过该秒数后，Npgsql 发送 keepalive 查询探活，默认 0（关闭）。
+    /// <para>用于抵御服务端 <c>idle_in_transaction_session_timeout</c> 或网络闪断导致的死连接；设为 0 时不写入连接串。</para>
+    /// </summary>
+    public int KeepAlive { get; set; }
 }

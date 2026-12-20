@@ -53,7 +53,7 @@ Dapper.ProMax.slnx
 | `Dialects` | 方言抽象（标识符 / 自增回读 / Upsert / 分页）与 `DialectResolver` |
 | `Guard` | SQL 安全门禁 |
 | `Ids` | 雪花算法 ID 生成器 |
-| `Observability` | 慢查询观测（默认 Trace 输出） |
+| `Observability` | 慢查询观测、SQL 运行时统计、连接泄漏检测与空闲探活 |
 | `DependencyInjection` | 注册入口与配置 |
 
 ---
@@ -80,6 +80,9 @@ Dapper.ProMax.slnx
 | 多库接入（每库独立容器 + 事务隔离） | ✅ | ✅ | ✅ | ✅ | | |
 | 分库分表路由 | | | | | | ✅ |
 | 慢查询观测 | ✅ Trace | | | | | |
+| 空闲连接探活（防死连接） | ✅ 会话层可选 | | | | | |
+| 连接泄漏检测（借出堆栈告警） | ✅ 可选 | | | | | |
+| SQL 运行时统计（次数/RT/错误） | ✅ 可选 | | | | | |
 
 ---
 
@@ -179,7 +182,7 @@ var repo = scope.ServiceProvider.GetRequiredService<IRepository<Order, long>>();
 
 ```bash
 dotnet build Dapper.ProMax.slnx        # 0 警告 0 错误
-dotnet test  Dapper.ProMax.slnx        # 131 单测通过 / 2 集成跳过；集成测试需 Docker
+dotnet test  Dapper.ProMax.slnx        # 149 单测通过 / 2 集成跳过；集成测试需 Docker
 ```
 
 集成测试默认跳过，设置环境变量 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 并确保本机 Docker 可用后执行。

@@ -63,6 +63,36 @@ public class PostgreSqlProviderTests
     }
 
     [Fact]
+    public void 保活探活参数可写入且不覆盖用户显式值()
+    {
+        var options = new DapperExtensionsOptions();
+        options.ConnectionStrings.Primary = "Host=localhost;Database=edu;";
+        var tuning = new PostgreSqlProviderOptions();
+        tuning.Connection.KeepAlive = 30;
+        var factory = new PostgreSqlConnectionFactory(
+            Options.Create(options), Options.Create(tuning), new SlowQueryOptions(), new TraceSlowQuerySink());
+
+        var builder = new NpgsqlConnectionStringBuilder(factory.Tune("Host=localhost;Database=edu;"));
+        builder.KeepAlive.ShouldBe(30);
+
+        var tuned = new NpgsqlConnectionStringBuilder(factory.Tune("Host=localhost;Keepalive=10;"));
+        tuned.KeepAlive.ShouldBe(10, "用户显式值不得覆盖");
+    }
+
+    [Fact]
+    public void 保活默认不写入连接串()
+    {
+        var options = new DapperExtensionsOptions();
+        options.ConnectionStrings.Primary = "Host=localhost;Database=edu;";
+        var factory = new PostgreSqlConnectionFactory(
+            Options.Create(options), Options.Create(new PostgreSqlProviderOptions()),
+            new SlowQueryOptions(), new TraceSlowQuerySink());
+
+        factory.Tune("Host=localhost;Database=edu;")
+            .Contains("Keepalive", StringComparison.OrdinalIgnoreCase).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task 注册后替换方言连接工厂与批量执行器()
     {
         var services = new ServiceCollection();

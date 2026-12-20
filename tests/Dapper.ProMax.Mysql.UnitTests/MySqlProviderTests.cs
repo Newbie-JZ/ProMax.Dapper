@@ -56,6 +56,36 @@ public class MySqlProviderTests
     }
 
     [Fact]
+    public void KeepAlive探活参数可写入且不覆盖用户显式值()
+    {
+        var options = new DapperExtensionsOptions();
+        options.ConnectionStrings.Primary = "Server=localhost;Database=edu;";
+        var tuning = new MySqlProviderOptions();
+        tuning.Connection.KeepAlive = 60;
+        var factory = new MySqlConnectionFactory(
+            Options.Create(options), Options.Create(tuning), new SlowQueryOptions(), new TraceSlowQuerySink());
+
+        var builder = new MySqlConnectionStringBuilder(factory.Tune("Server=localhost;Database=edu;"));
+        builder.Keepalive.ShouldBe(60u);
+
+        var tuned = new MySqlConnectionStringBuilder(factory.Tune("Server=localhost;KeepAlive=15;"));
+        tuned.Keepalive.ShouldBe(15u, "用户显式值不得覆盖");
+    }
+
+    [Fact]
+    public void KeepAlive默认不写入连接串()
+    {
+        var options = new DapperExtensionsOptions();
+        options.ConnectionStrings.Primary = "Server=localhost;Database=edu;";
+        var factory = new MySqlConnectionFactory(
+            Options.Create(options), Options.Create(new MySqlProviderOptions()),
+            new SlowQueryOptions(), new TraceSlowQuerySink());
+
+        var tuned = factory.Tune("Server=localhost;Database=edu;");
+        new MySqlConnectionStringBuilder(tuned).Keepalive.ShouldBe(0u);
+    }
+
+    [Fact]
     public async Task 注册后替换方言连接工厂与批量执行器()
     {
         var services = new ServiceCollection();

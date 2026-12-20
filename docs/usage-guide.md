@@ -406,6 +406,48 @@ services.Configure<SlowQuerySettings>(o =>
 });
 ```
 
+### 11.1 空闲连接探活（防死连接）
+
+服务端 `wait_timeout` / 网络闪断会让池中连接变成死链，而 `State` 仍显示 `Open`。开启会话层探活：连接空闲超阈值、复用前执行探针，失败抛 `StorageConcurrencyException`，由整单元重试重建连接。
+
+```csharp
+services.AddDapperProMax(o =>
+{
+    o.ConnectionStrings.Primary = "...";
+    o.IdleProbe.Enabled = true;
+    o.IdleProbe.IdleSeconds = 30;   // 空闲超过 30 秒才探活
+    o.IdleProbe.ProbeSql = "SELECT 1"; // 三家数据库通用
+});
+```
+
+> 默认关闭（零开销）。MySQL 驱动 ≥1.4 已内置池连接借出探活；本项针对"会话长期持有、空闲后再用"的盲区。事务内连接不探活，由整单元重试兜底。
+
+### 11.2 连接泄漏检测
+
+跟踪"借出未归还"的会话，超时记录告警（含借出堆栈），只告警不强制回收（避免破坏进行中的事务）。
+
+```csharp
+services.Configure<LeakDetectionOptions>(o =>
+{
+    o.Enabled = true;
+    o.LeaseTimeoutSeconds = 60;
+    o.CaptureStackTrace = true;
+});
+services.AddSingleton<IConnectionLeaseSink, MyLeakSink>(); // 默认写 Trace
+```
+
+### 11.3 SQL 运行时统计
+
+按参数化 SQL 模板聚合执行次数、平均/最大耗时与错误数，用于定位"高频但都不慢"的 N+1 或热点 SQL。默认关闭，显式注册后生效。
+
+```csharp
+services.AddSqlStatistics(); // 注册 ISqlStatistics + 拦截器（幂等）
+
+var stats = sp.GetRequiredService<ISqlStatistics>();
+var snapshot = stats.Snapshot();
+// snapshot["SELECT * FROM t WHERE id = @id"] → Count / AvgMs / MaxMs / Errors
+```
+
 ---
 
 ## 12. 链式查询与扩展写语义

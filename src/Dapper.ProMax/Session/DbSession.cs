@@ -25,6 +25,9 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     private readonly ISqlGuard? _guard;
     private readonly bool _ownsConnection;
     private readonly bool _ownsTransaction;
+    private readonly IdleProbeOptions? _idleProbe;
+    private readonly Observability.IConnectionLeaseTracker? _leaseTracker;
+    private long _lastUseTicks = Stopwatch.GetTimestamp();
     private bool _forcePrimaryOnce;
     private bool _disposed;
 
@@ -39,6 +42,8 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     /// <param name="ownsConnection">是否由本会话释放连接。</param>
     /// <param name="ownsTransaction">是否由本会话释放事务。</param>
     /// <param name="guard">SQL 安全门禁；可为空。</param>
+    /// <param name="idleProbe">空闲探活配置；为空表示不探活。</param>
+    /// <param name="leaseTracker">连接借出跟踪器；为空表示不跟踪。</param>
     public DbSession(
         IDbConnection connection,
         IDbTransaction? transaction,
@@ -49,7 +54,9 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
         SlowQueryOptions slowOptions,
         bool ownsConnection = true,
         bool ownsTransaction = false,
-        ISqlGuard? guard = null)
+        ISqlGuard? guard = null,
+        IdleProbeOptions? idleProbe = null,
+        Observability.IConnectionLeaseTracker? leaseTracker = null)
     {
         _connection = connection;
         _transaction = transaction;
@@ -62,6 +69,9 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
         _guard = guard;
         _ownsConnection = ownsConnection;
         _ownsTransaction = ownsTransaction;
+        _idleProbe = idleProbe is { Enabled: true } ? idleProbe : null;
+        _leaseTracker = leaseTracker;
+        _leaseTracker?.Track(this);
     }
 
     /// <inheritdoc />
@@ -160,6 +170,7 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
     {
         if (_disposed) return;
         _disposed = true;
+        _leaseTracker?.Untrack(this);
         if (_ownsTransaction && _transaction is not null)
         {
             if (_transaction is DbTransaction dbTransaction)
@@ -234,7 +245,40 @@ public sealed class DbSession : IDbSession, ISessionConnectionAccessor
             return (replica, replica, null);
         }
         await EnsureOpenAsync(_connection, ct).ConfigureAwait(false);
+        if (_transaction is null && _idleProbe is not null)
+        {
+            await ProbeIfIdleAsync(_connection, ct).ConfigureAwait(false);
+        }
+        _lastUseTicks = Stopwatch.GetTimestamp();
         return (_connection, null, _transaction);
+    }
+
+    private async Task ProbeIfIdleAsync(IDbConnection connection, CancellationToken ct)
+    {
+        var idleSeconds = (Stopwatch.GetTimestamp() - _lastUseTicks) / (double)Stopwatch.Frequency;
+        if (idleSeconds < _idleProbe!.IdleSeconds) return;
+        try
+        {
+            if (connection is DbConnection dbConnection)
+            {
+                await using var command = dbConnection.CreateCommand();
+                command.CommandText = _idleProbe.ProbeSql;
+                command.Transaction = null;
+                await command.ExecuteScalarAsync(ct).ConfigureAwait(false);
+            }
+            else
+            {
+                using var command = connection.CreateCommand();
+                command.CommandText = _idleProbe.ProbeSql;
+                command.ExecuteScalar();
+            }
+        }
+        catch (Exception ex)
+        {
+            // 中立并发异常：整单元重试可识别并重开新连接；非事务读则直接冒泡给调用方。
+            throw new Guard.StorageConcurrencyException(
+                "空闲连接探活失败，连接可能已被服务端断开；请重试或重建会话。", ex);
+        }
     }
 
     private static async Task EnsureOpenAsync(IDbConnection connection, CancellationToken ct)

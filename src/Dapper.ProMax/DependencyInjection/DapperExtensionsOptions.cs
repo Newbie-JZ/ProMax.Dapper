@@ -20,6 +20,9 @@ public sealed class DapperExtensionsOptions
     /// <summary>整单元重试策略（默认不重试）。</summary>
     public RetryOptions Retry { get; } = new();
 
+    /// <summary>会话层空闲连接探活（默认关闭）。</summary>
+    public Session.IdleProbeOptions IdleProbe { get; } = new();
+
     /// <summary>命令默认超时（秒）。</summary>
     public int DefaultCommandTimeoutSeconds { get; set; } = 30;
 }

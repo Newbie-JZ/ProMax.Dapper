@@ -54,6 +54,7 @@ public sealed class PostgreSqlConnectionFactory : ConnectionFactoryBase
         SetIfAbsentRaw(builder, connectionString, "Application Name", t.ApplicationName);
         SetIfAbsentRaw(builder, connectionString, "Timezone", t.Timezone);
         SetIfAbsentRaw(builder, connectionString, "Timeout", t.Timeout);
+        if (t.KeepAlive > 0) SetIfAbsentRaw(builder, connectionString, "Keepalive", t.KeepAlive);
         return builder.ConnectionString;
     }
 
