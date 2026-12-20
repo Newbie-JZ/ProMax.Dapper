@@ -1,7 +1,9 @@
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dapper.ProMax.Mysql;
 
@@ -28,6 +30,7 @@ public static class MySqlServiceCollectionExtensions
         if (configureMySql is not null) services.Configure(configureMySql);
 
         services.AddScoped<StagingTableManager>();
+        services.TryAddSingleton<IFaultGuard, MySqlFaultGuard>();
         return ProviderRegistration.For(services)
             .WithDialect(MySqlDialect.Instance)
             .WithConnectionFactory<MySqlConnectionFactory>()
