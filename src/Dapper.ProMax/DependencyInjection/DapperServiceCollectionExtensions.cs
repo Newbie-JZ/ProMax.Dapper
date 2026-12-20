@@ -62,6 +62,8 @@ public static class DapperServiceCollectionExtensions
         services.TryAddSingleton(sp => new EntityQueryPolicy(sp.GetService<ITenantProvider>()));
         services.AddOptions<SqlGuardOptions>();
         services.TryAddSingleton<ISqlGuard, SqlGuard>();
+        // 默认故障守卫只翻译驱动无关故障；数据库 Provider 用 Replace 覆盖为厂商实现。
+        services.TryAddSingleton<IFaultGuard, FaultGuard>();
         services.TryAddSingleton<IRetryPolicy>(sp =>
         {
             var retry = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value.Retry;

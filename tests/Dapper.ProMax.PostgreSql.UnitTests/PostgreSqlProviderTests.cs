@@ -2,6 +2,7 @@ using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.PostgreSql;
 using Dapper.ProMax.Session;
@@ -76,5 +77,6 @@ public class PostgreSqlProviderTests
         sp.GetRequiredService<IConnectionFactory>().ShouldBeOfType<PostgreSqlConnectionFactory>();
         sp.GetRequiredService<IBulkExecutor>().ShouldBeOfType<PostgreSqlOptimizedBulkExecutor>();
         sp.GetRequiredService<IDbSession>().ShouldNotBeNull();
+        sp.GetRequiredService<IFaultGuard>().ShouldNotBeOfType<FaultGuard>();
     }
 }

@@ -3,6 +3,7 @@ using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.Mapping;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
@@ -139,6 +140,7 @@ public class SqliteProviderTests
         sp.GetRequiredService<IBulkExecutor>().ShouldBeOfType<SqliteOptimizedBulkExecutor>();
         sp.GetRequiredService<Transactions.IRetryPolicy>().ShouldNotBeNull();
         sp.GetRequiredService<IConnectionFactory>().HasReplica.ShouldBeFalse();
+        sp.GetRequiredService<IFaultGuard>().ShouldNotBeOfType<FaultGuard>();
     }
 
     private static SqliteConnection ConnectionOf(IDbSession session) =>

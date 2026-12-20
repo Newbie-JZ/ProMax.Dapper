@@ -26,9 +26,10 @@ internal sealed class MySqlFaultGuard : IFaultGuard
 
     private static bool IsStorageFault(Exception exception)
     {
+        if (FaultGuard.IsTransient(exception)) return true;
         for (var current = exception; current is not null; current = current.InnerException)
         {
-            if (current is MySqlException or TimeoutException or OperationCanceledException) return true;
+            if (current is MySqlException) return true;
         }
         return false;
     }

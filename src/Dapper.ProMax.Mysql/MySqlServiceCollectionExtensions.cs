@@ -30,7 +30,7 @@ public static class MySqlServiceCollectionExtensions
         if (configureMySql is not null) services.Configure(configureMySql);
 
         services.AddScoped<StagingTableManager>();
-        services.TryAddSingleton<IFaultGuard, MySqlFaultGuard>();
+        services.Replace(ServiceDescriptor.Singleton<IFaultGuard, MySqlFaultGuard>());
         return ProviderRegistration.For(services)
             .WithDialect(MySqlDialect.Instance)
             .WithConnectionFactory<MySqlConnectionFactory>()

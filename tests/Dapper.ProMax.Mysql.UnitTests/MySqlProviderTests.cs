@@ -2,6 +2,7 @@ using Dapper.ProMax.Abstractions;
 using Dapper.ProMax.Bulk;
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.Mysql;
 using Dapper.ProMax.Observability;
 using Dapper.ProMax.Session;
@@ -68,5 +69,7 @@ public class MySqlProviderTests
         scope.ServiceProvider.GetRequiredService<IConnectionFactory>().ShouldBeOfType<MySqlConnectionFactory>();
         scope.ServiceProvider.GetRequiredService<IBulkExecutor>().ShouldBeOfType<MySqlOptimizedBulkExecutor>();
         scope.ServiceProvider.GetRequiredService<StagingTableManager>().ShouldNotBeNull();
+        // 厂商实现为 internal：断言已覆盖主库默认实现即证明 Replace 生效
+        scope.ServiceProvider.GetRequiredService<IFaultGuard>().ShouldNotBeOfType<FaultGuard>();
     }
 }

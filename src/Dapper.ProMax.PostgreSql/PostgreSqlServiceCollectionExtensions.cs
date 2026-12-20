@@ -1,7 +1,9 @@
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.PostgreSql;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Dapper.ProMax.PostgreSql;
 
@@ -27,6 +29,7 @@ public static class PostgreSqlServiceCollectionExtensions
         services.AddOptions<PostgreSqlProviderOptions>();
         if (configurePostgreSql is not null) services.Configure(configurePostgreSql);
 
+        services.Replace(ServiceDescriptor.Singleton<IFaultGuard, PostgreSqlFaultGuard>());
         return ProviderRegistration.For(services)
             .WithDialect(PostgreSqlDialect.Instance)
             .WithConnectionFactory<PostgreSqlConnectionFactory>()

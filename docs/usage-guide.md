@@ -446,7 +446,9 @@ await extended.SoftDeleteAsync(order, actorId: 99);
 核心库只定义 `IFaultGuard` 契约与中立 `TruthSourceUnavailableException`（对应 503 `truth_source_unavailable`）；具体实现由数据库 Provider 提供，避免核心绑定具体驱动。
 
 ```csharp
-// MySQL Provider 已默认注册 MySqlFaultGuard（TryAdd，尊重宿主自定义）
+// 各数据库 Provider 均注册专属实现（Replace 覆盖主库默认）：
+//   MySQL → MySqlFaultGuard / SQLite → SqliteFaultGuard / PostgreSQL → PostgreSqlFaultGuard
+// 主库默认 FaultGuard 只翻译 BCL 的 Timeout/OperationCanceled，保证任何 Provider 下注入都不失败。
 public sealed class SnapshotLoader(IFaultGuard guard)
 {
     public Task<Snapshot> LoadAsync(CancellationToken ct) =>
@@ -468,3 +470,4 @@ public sealed class SnapshotLoader(IFaultGuard guard)
 | 表达式支持 | 比较、逻辑（&&/||/!）、Contains/StartsWith/EndsWith、ToLower/ToUpper、算术、闭包取值 |
 | 软删 | 默认自动过滤；JOIN 场景软删条件带主表别名前缀 |
 | JOIN 限制 | 当前支持 INNER JOIN 双表；更多表需多次连接或手写 SQL |
+| 故障守卫覆盖面 | 三个数据库 Provider 各有实现；Redis（缓存）与 Sharding（路由）不是 truth source，不注册厂商守卫，注入时用主库默认实现 |

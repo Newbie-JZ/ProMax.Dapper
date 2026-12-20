@@ -1,9 +1,11 @@
 using Dapper.ProMax.DependencyInjection;
 using Dapper.ProMax.Dialects;
+using Dapper.ProMax.Guard;
 using Dapper.ProMax.Sqlite;
 using Dapper.ProMax.Transactions;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace Dapper.ProMax.Sqlite;
@@ -30,6 +32,8 @@ public static class SqliteServiceCollectionExtensions
         services.AddDapperProMax(configure);
         services.AddOptions<SqliteProviderOptions>();
         if (configureSqlite is not null) services.Configure(configureSqlite);
+
+        services.Replace(ServiceDescriptor.Singleton<IFaultGuard, SqliteFaultGuard>());
 
         // 用户未显式配置重试时，提供 SQLite 忙冲突专用的整单元重试；
         // 若已配置 Exponential，则尊重用户参数（保持主库语义）。
