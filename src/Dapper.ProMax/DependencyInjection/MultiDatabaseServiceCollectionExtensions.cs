@@ -1,5 +1,7 @@
 using Dapper.ProMax.Abstractions;
+using Dapper.ProMax.Guard;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Dapper.ProMax.DependencyInjection;
 
@@ -26,10 +28,19 @@ public static class MultiDatabaseServiceCollectionExtensions
         if (options.Names.Count == 0)
             throw new ArgumentException("多库注册至少需要一个数据库。", nameof(configure));
 
+        // 宿主在父容器注册的 FaultGuardOptions 配置（含 edu-* 前置规则）自动转发到每个子容器，
+        // 使多库子容器的 IFaultGuard 与单库行为一致；子容器自身的 Provider 规则随后追加作兜底。
+        var hostGuardConfigurations = services
+            .Where(d => d.ServiceType == typeof(IConfigureOptions<FaultGuardOptions>) ||
+                        d.ServiceType == typeof(IPostConfigureOptions<FaultGuardOptions>))
+            .ToList();
+
         var roots = new Dictionary<string, IServiceProvider>(StringComparer.Ordinal);
         foreach (var (name, registration) in options.Registrations)
         {
-            var child = new ServiceCollection();
+            IServiceCollection child = new ServiceCollection();
+            foreach (var descriptor in hostGuardConfigurations)
+                child.Add(descriptor);
             registration(child);
             // 库内 UnitOfWork / AmbientDbSession 通过 DatabaseIdentity 感知所属库，隔离事务帧。
             child.AddSingleton(new DatabaseIdentity(name));

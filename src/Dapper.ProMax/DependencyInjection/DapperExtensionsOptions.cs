@@ -25,4 +25,10 @@ public sealed class DapperExtensionsOptions
 
     /// <summary>命令默认超时（秒）。</summary>
     public int DefaultCommandTimeoutSeconds { get; set; } = 30;
+
+    /// <summary>
+    /// 写操作是否已由宿主在内存中推进实体乐观锁版本（默认 false，保持库默认行为）。
+    /// true 时 <c>Repository</c> 的 WHERE 用旧版本、内存不再自增。
+    /// </summary>
+    public bool VersionAlreadyBumped { get; set; }
 }

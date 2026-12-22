@@ -17,14 +17,9 @@ internal sealed class WriteFactory : IWriteFactory
     private readonly IDbDialect _dialect;
     private readonly EntityQueryPolicy _policy;
     private readonly IFaultGuard _faultGuard;
+    private readonly bool _versionAlreadyBumped;
 
-    public WriteFactory(
-        IDbSession session,
-        IEntityMetadataProvider metadataProvider,
-        IMappingRegistry registry,
-        IDbDialect dialect,
-        EntityQueryPolicy policy,
-        IFaultGuard faultGuard)
+    public WriteFactory(IDbSession session, IEntityMetadataProvider metadataProvider, IMappingRegistry registry, IDbDialect dialect, EntityQueryPolicy policy, IFaultGuard faultGuard, bool versionAlreadyBumped = false)
     {
         _session = session ?? throw new ArgumentNullException(nameof(session));
         _metadataProvider = metadataProvider ?? throw new ArgumentNullException(nameof(metadataProvider));
@@ -32,16 +27,21 @@ internal sealed class WriteFactory : IWriteFactory
         _dialect = dialect ?? throw new ArgumentNullException(nameof(dialect));
         _policy = policy ?? throw new ArgumentNullException(nameof(policy));
         _faultGuard = faultGuard ?? throw new ArgumentNullException(nameof(faultGuard));
+        _versionAlreadyBumped = versionAlreadyBumped;
     }
 
     public IRepository<T, long> Repo<T>() where T : class => Repo<T, long>();
 
     public IRepository<T, TKey> Repo<T, TKey>() where T : class
-        => new Repository<T, TKey>(_session, _metadataProvider, _dialect, _policy, _registry,
-            versionAlreadyBumped: true); // 宿主 Edu 实体 MarkUpdated 已推进内存版本
+        => new FaultGuardRepository<T, TKey>(CreateRepository<T, TKey>(), _faultGuard);
 
     public IExtendedRepository<T> Extended<T>() where T : class
-        => new ExtendedRepository<T>(_session, _metadataProvider, _dialect);
+        => new FaultGuardExtendedRepository<T>(
+            new ExtendedRepository<T>(_session, _metadataProvider, _dialect), _faultGuard);
+
+    private IRepository<T, TKey> CreateRepository<T, TKey>() where T : class
+        => new Repository<T, TKey>(_session, _metadataProvider, _dialect, _policy, _registry,
+            versionAlreadyBumped: _versionAlreadyBumped);
 
     public Task InsertAsync(object entity, CancellationToken ct = default)
     {
@@ -80,17 +80,19 @@ internal sealed class WriteFactory : IWriteFactory
         }
     }
 
+    // object 分派路径只在此处翻译一次；走未包裹的仓储，避免与 Repo<T>() 装饰器重复翻译
+    // （规则会遍历 InnerException 链，二次翻译会把宿主异常再包一层）。
     private async Task InsertCore<T>(T entity, CancellationToken ct) where T : class
         => await _faultGuard.ExecuteAsync(async () =>
         {
-            await Repo<T>().InsertAsync(entity, ct).ConfigureAwait(false);
+            await CreateRepository<T, long>().InsertAsync(entity, ct).ConfigureAwait(false);
             return 0;
         }, ct).ConfigureAwait(false);
 
     private async Task UpdateCore<T>(T entity, CancellationToken ct) where T : class
         => await _faultGuard.ExecuteAsync(async () =>
         {
-            await Repo<T>().UpdateAsync(entity, ct).ConfigureAwait(false);
+            await CreateRepository<T, long>().UpdateAsync(entity, ct).ConfigureAwait(false);
             return 0;
         }, ct).ConfigureAwait(false);
 }

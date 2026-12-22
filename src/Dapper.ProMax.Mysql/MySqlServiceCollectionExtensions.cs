@@ -35,10 +35,14 @@ public static class MySqlServiceCollectionExtensions
         // 锁等待超时/死锁 1205/1213 → StorageConcurrencyException，其余连接类故障走兜底。
         services.Configure<FaultGuardOptions>(o =>
         {
+            // 唯一键判定 Number 优先：能识别为 MySqlException 时只信 Number，
+            // 不再让消息文本把其它错误码误判为重复键；文本兜底仅用于驱动类型丢失的包装异常，
+            // 且要求 MySQL 规范文案 "Duplicate entry ... for key ..."，不接受裸 "1062" 数字。
             o.MapUniqueViolation("mysql-unique-1062", ex =>
-                ex is MySqlException { Number: 1062 } ||
-                ex.Message.Contains("1062", StringComparison.Ordinal) ||
-                ex.Message.Contains("Duplicate entry", StringComparison.Ordinal));
+                ex is MySqlException mySql
+                    ? mySql.Number == 1062
+                    : ex.Message.Contains("Duplicate entry", StringComparison.OrdinalIgnoreCase) &&
+                      ex.Message.Contains("for key", StringComparison.OrdinalIgnoreCase));
             o.MapConcurrency("mysql-lock-conflict", ex =>
                 ex is MySqlException { Number: 1205 or 1213 });
         });

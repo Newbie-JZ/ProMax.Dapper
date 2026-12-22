@@ -113,7 +113,18 @@ public static class DapperServiceCollectionExtensions
         services.AddScoped(typeof(IQueryRepository<>), typeof(QueryRepository<>));
         services.AddScoped(typeof(IExtendedRepository<>), typeof(ExtendedRepository<>));
         services.AddScoped<IQueryFactory, QueryFactory>();
-        services.AddScoped<IWriteFactory, WriteFactory>();
+        services.AddScoped<IWriteFactory>(sp =>
+        {
+            var options = sp.GetRequiredService<IOptions<DapperExtensionsOptions>>().Value;
+            return new WriteFactory(
+                sp.GetRequiredService<IDbSession>(),
+                sp.GetRequiredService<IEntityMetadataProvider>(),
+                sp.GetRequiredService<IMappingRegistry>(),
+                sp.GetRequiredService<IDbDialect>(),
+                sp.GetRequiredService<EntityQueryPolicy>(),
+                sp.GetRequiredService<IFaultGuard>(),
+                options.VersionAlreadyBumped);
+        });
         return services;
     }
 }
