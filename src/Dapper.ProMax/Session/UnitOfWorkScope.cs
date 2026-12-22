@@ -84,11 +84,25 @@ public sealed class UnitOfWorkScope : IUnitOfWorkScope
     {
         // AsyncLocal 的赋值必须在同步段完成，否则异步方法返回时执行上下文回退，外层会看到陈旧帧。
         AmbientSessionContext.Set(_database, _restoreFrame);
-        if (_completed) return ValueTask.CompletedTask;
-        return DisposeCoreAsync();
+        return _frame.OwnsSession ? DisposeOwnedAsync() : DisposeBorrowedAsync();
     }
 
-    private async ValueTask DisposeCoreAsync()
+    private async ValueTask DisposeOwnedAsync()
+    {
+        if (!_completed)
+        {
+            await TryRollbackAsync().ConfigureAwait(false);
+        }
+        await _frame.Session.DisposeAsync().ConfigureAwait(false);
+    }
+
+    private async ValueTask DisposeBorrowedAsync()
+    {
+        if (_completed) return;
+        await TryRollbackAsync().ConfigureAwait(false);
+    }
+
+    private async Task TryRollbackAsync()
     {
         try
         {
@@ -98,7 +112,6 @@ public sealed class UnitOfWorkScope : IUnitOfWorkScope
         {
             Trace.TraceWarning($"Dapper.ProMax 作用域释放时自动回滚失败：{ex.Message}");
         }
-        await _frame.Session.DisposeAsync().ConfigureAwait(false);
     }
 
     private async Task HandOffCallbacksAsync(CancellationToken ct)

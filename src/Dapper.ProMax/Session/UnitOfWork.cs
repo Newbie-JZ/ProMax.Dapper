@@ -72,7 +72,7 @@ public sealed class UnitOfWork : IUnitOfWork
                 {
                     if (ambient is null) throw new InvalidOperationException("Nested 传播要求存在环境事务。");
                     var name = ambient.Savepoints.Push();
-                    var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
+                    var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient, ownsSession: false);
                     AmbientSessionContext.Set(_database, frame);
                     return new UnitOfWorkScope(frame, isRoot: false, savepointName: name, restoreFrame: ambient, _database);
                 }
@@ -80,7 +80,7 @@ public sealed class UnitOfWork : IUnitOfWork
             case PropagationAction.Join when ambient is not null:
                 {
                     // 外层帧无事务：共享会话，不建保存点；回调交回外层。
-                    var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient);
+                    var frame = new SessionFrame(ambient.Session, ambient.Savepoints, ambient, ownsSession: false);
                     AmbientSessionContext.Set(_database, frame);
                     return new UnitOfWorkScope(frame, isRoot: false, savepointName: null, restoreFrame: ambient, _database);
                 }
@@ -92,7 +92,7 @@ public sealed class UnitOfWork : IUnitOfWork
                     var session = new DbSession(
                         connection, null, _factory, _router, _cache, _interceptors, _slowOptions,
                         ownsConnection: true, ownsTransaction: false);
-                    var frame = new SessionFrame(session, new SavepointStack(connection, null), null);
+                    var frame = new SessionFrame(session, new SavepointStack(connection, null), null, ownsSession: true);
                     AmbientSessionContext.Set(_database, frame);
                     return new UnitOfWorkScope(
                         frame, isRoot: true, savepointName: null,
@@ -157,17 +157,27 @@ public sealed class UnitOfWork : IUnitOfWork
     /// <summary>同步释放兜底会话（兼容 DI 容器同步 Dispose）。</summary>
     public void Dispose() => _fallbackSession.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
+    /// <inheritdoc />
     public ValueTask DisposeAsync() => _fallbackSession.DisposeAsync();
 
     private IUnitOfWorkScope StartNewScope(System.Data.IsolationLevel isolationLevel, SessionFrame? suspended)
     {
         var connection = _factory.Create();
         connection.Open();
-        var transaction = connection.BeginTransaction(isolationLevel);
+        System.Data.IDbTransaction transaction;
+        try
+        {
+            transaction = connection.BeginTransaction(isolationLevel);
+        }
+        catch
+        {
+            connection.Dispose();
+            throw;
+        }
         var session = new DbSession(
             connection, transaction, _factory, _router, _cache, _interceptors, _slowOptions,
             ownsConnection: true, ownsTransaction: true);
-        var frame = new SessionFrame(session, new SavepointStack(connection, transaction), null);
+        var frame = new SessionFrame(session, new SavepointStack(connection, transaction), null, ownsSession: true);
         AmbientSessionContext.Set(_database, frame);
         return new UnitOfWorkScope(frame, isRoot: true, savepointName: null, restoreFrame: suspended, _database);
     }
