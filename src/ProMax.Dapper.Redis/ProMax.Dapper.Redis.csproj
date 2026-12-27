@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ProMax.Dapper.Redis</RootNamespace>
+    <AssemblyName>ProMax.Dapper.Redis</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackageId>ProMax.Dapper.Redis</PackageId>
+    <Description>Redis 共享查询缓存 Provider：StackExchange.Redis 后端、TTL 抖动、标签失效，可替换主库内存缓存。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProMax.Dapper/ProMax.Dapper.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="StackExchange.Redis" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

@@ -1,4 +1,4 @@
-# Dapper.ProMax
+# ProMax.Dapper
 
 一个零第三方运行时依赖的 Dapper 增强数据访问层。主库只依赖 `Dapper` + `Microsoft.Extensions.DependencyInjection` + `Microsoft.Extensions.Options`，所有数据库驱动、缓存后端、观测实现均以独立 Provider 提供，按需引用。
 
@@ -24,18 +24,18 @@
 ## 2. 项目结构
 
 ```
-Dapper.ProMax.slnx
+ProMax.Dapper.slnx
 ├── src/
-│   ├── Dapper.ProMax/            # 主库：抽象 + 通用实现（3 个依赖）
-│   ├── Dapper.ProMax.Mysql/      # MySQL Provider（连接调优 + LOAD DATA）
-│   ├── Dapper.ProMax.Sqlite/     # SQLite Provider（WAL/PRAGMA + ON CONFLICT）
-│   ├── Dapper.ProMax.PostgreSql/ # PostgreSQL Provider（COPY + ON CONFLICT）
-│   ├── Dapper.ProMax.Redis/      # Redis 共享缓存 Provider
-│   └── Dapper.ProMax.Sharding/   # 分库分表路由 Provider
+│   ├── ProMax.Dapper/            # 主库：抽象 + 通用实现（3 个依赖）
+│   ├── ProMax.Dapper.Mysql/      # MySQL Provider（连接调优 + LOAD DATA）
+│   ├── ProMax.Dapper.Sqlite/     # SQLite Provider（WAL/PRAGMA + ON CONFLICT）
+│   ├── ProMax.Dapper.PostgreSql/ # PostgreSQL Provider（COPY + ON CONFLICT）
+│   ├── ProMax.Dapper.Redis/      # Redis 共享缓存 Provider
+│   └── ProMax.Dapper.Sharding/   # 分库分表路由 Provider
 └── tests/
-    ├── Dapper.ProMax.UnitTests/           # 主库单测
-    ├── Dapper.ProMax.IntegrationTests/    # Docker 集成测试
-    └── Dapper.ProMax.*.UnitTests/         # 各 Provider 单测
+    ├── ProMax.Dapper.UnitTests/           # 主库单测
+    ├── ProMax.Dapper.IntegrationTests/    # Docker 集成测试
+    └── ProMax.Dapper.*.UnitTests/         # 各 Provider 单测
 ```
 
 ### 主库内部命名空间
@@ -91,11 +91,11 @@ Dapper.ProMax.slnx
 ### 4.1 安装
 
 ```bash
-dotnet add package Dapper.ProMax
+dotnet add package ProMax.Dapper
 # 按数据库选择其一
-dotnet add package Dapper.ProMax.Mysql
-dotnet add package Dapper.ProMax.Sqlite
-dotnet add package Dapper.ProMax.PostgreSql
+dotnet add package ProMax.Dapper.Mysql
+dotnet add package ProMax.Dapper.Sqlite
+dotnet add package ProMax.Dapper.PostgreSql
 ```
 
 ### 4.2 注册
@@ -181,8 +181,8 @@ var repo = scope.ServiceProvider.GetRequiredService<IRepository<Order, long>>();
 ## 6. 构建与测试
 
 ```bash
-dotnet build Dapper.ProMax.slnx        # 0 警告 0 错误
-dotnet test  Dapper.ProMax.slnx        # 149 单测通过 / 2 集成跳过；集成测试需 Docker
+dotnet build ProMax.Dapper.slnx        # 0 警告 0 错误
+dotnet test  ProMax.Dapper.slnx        # 149 单测通过 / 2 集成跳过；集成测试需 Docker
 ```
 
 集成测试默认跳过，设置环境变量 `DAPPER_PRO_MAX_RUN_INTEGRATION=1` 并确保本机 Docker 可用后执行。

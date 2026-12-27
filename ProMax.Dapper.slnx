@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ProMax.Dapper/ProMax.Dapper.csproj" />
+    <Project Path="src/ProMax.Dapper.Mysql/ProMax.Dapper.Mysql.csproj" />
+    <Project Path="src/ProMax.Dapper.Sqlite/ProMax.Dapper.Sqlite.csproj" />
+    <Project Path="src/ProMax.Dapper.PostgreSql/ProMax.Dapper.PostgreSql.csproj" />
+    <Project Path="src/ProMax.Dapper.Redis/ProMax.Dapper.Redis.csproj" />
+    <Project Path="src/ProMax.Dapper.Sharding/ProMax.Dapper.Sharding.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ProMax.Dapper.UnitTests/ProMax.Dapper.UnitTests.csproj" />
+    <Project Path="tests/ProMax.Dapper.IntegrationTests/ProMax.Dapper.IntegrationTests.csproj" />
+    <Project Path="tests/ProMax.Dapper.Mysql.UnitTests/ProMax.Dapper.Mysql.UnitTests.csproj" />
+    <Project Path="tests/ProMax.Dapper.Sqlite.UnitTests/ProMax.Dapper.Sqlite.UnitTests.csproj" />
+    <Project Path="tests/ProMax.Dapper.PostgreSql.UnitTests/ProMax.Dapper.PostgreSql.UnitTests.csproj" />
+    <Project Path="tests/ProMax.Dapper.Redis.UnitTests/ProMax.Dapper.Redis.UnitTests.csproj" />
+    <Project Path="tests/ProMax.Dapper.Sharding.UnitTests/ProMax.Dapper.Sharding.UnitTests.csproj" />
+  </Folder>
+</Solution>

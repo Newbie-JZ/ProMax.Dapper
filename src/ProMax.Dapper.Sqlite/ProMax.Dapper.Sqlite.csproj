@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ProMax.Dapper.Sqlite</RootNamespace>
+    <AssemblyName>ProMax.Dapper.Sqlite</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackageId>ProMax.Dapper.Sqlite</PackageId>
+    <Description>SQLite 专项 Provider：WAL/PRAGMA 调优、ON CONFLICT 幂等 Upsert、单写者友好的分批写入与 busy 重试。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProMax.Dapper/ProMax.Dapper.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+</Project>

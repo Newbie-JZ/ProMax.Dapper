@@ -2,7 +2,7 @@
 
 ## 1. 架构总览
 
-Dapper.ProMax 采用「**纯抽象主库 + 能力 Provider**」架构。主库不绑定任何具体数据库驱动、缓存后端或日志框架，全部通过接口抽象与 DI 替换点接入。
+ProMax.Dapper 采用「**纯抽象主库 + 能力 Provider**」架构。主库不绑定任何具体数据库驱动、缓存后端或日志框架，全部通过接口抽象与 DI 替换点接入。
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -11,7 +11,7 @@ Dapper.ProMax 采用「**纯抽象主库 + 能力 Provider**」架构。主库�
 └────────────────────────┬────────────────────────────────┘
                          │
 ┌────────────────────────▼────────────────────────────────┐
-│                    主库 Dapper.ProMax                    │
+│                    主库 ProMax.Dapper                    │
 │  Session / Crud / Query / Mapping / Bulk / Caching /     │
 │  Transactions / Dialects / Guard / Ids / Observability  │
 │  依赖：Dapper + MS.DI + MS.Options（仅此三个）            │
@@ -182,13 +182,13 @@ lambda (x => x.Score > 50)
 
 ```
 tests/
-├── Dapper.ProMax.UnitTests/        # 主库：SQL 生成、谓词、门禁、类型处理、ID
-├── Dapper.ProMax.Sqlite.UnitTests/ # 内存库端到端：CRUD / 分页 / 横切能力
-├── Dapper.ProMax.Mysql.UnitTests/  # 方言 / 连接串调优 / DI
-├── Dapper.ProMax.PostgreSql.UnitTests/
-├── Dapper.ProMax.Redis.UnitTests/
-├── Dapper.ProMax.Sharding.UnitTests/
-└── Dapper.ProMax.IntegrationTests/ # Docker：MySQL 事务 / Redis 缓存（默认跳过）
+├── ProMax.Dapper.UnitTests/        # 主库：SQL 生成、谓词、门禁、类型处理、ID
+├── ProMax.Dapper.Sqlite.UnitTests/ # 内存库端到端：CRUD / 分页 / 横切能力
+├── ProMax.Dapper.Mysql.UnitTests/  # 方言 / 连接串调优 / DI
+├── ProMax.Dapper.PostgreSql.UnitTests/
+├── ProMax.Dapper.Redis.UnitTests/
+├── ProMax.Dapper.Sharding.UnitTests/
+└── ProMax.Dapper.IntegrationTests/ # Docker：MySQL 事务 / Redis 缓存（默认跳过）
 ```
 
 - SQLite Provider 使用内存库做端到端验证，无需外部依赖

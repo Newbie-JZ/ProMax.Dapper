@@ -14,12 +14,12 @@
 
 | 模块 | 代码规模（重构前） | 职责 | 依赖 |
 |---|---:|---|---|
-| `Dapper.ProMax`（主库） | 111 文件 / 4932 行 | 抽象 + 通用实现 | Dapper, MS.DI, MS.Options |
-| `Dapper.ProMax.Mysql` | 7 文件 / 584 行 | MySQL 方言、连接调优、LOAD DATA、暂存表 | 主库 + MySqlConnector |
-| `Dapper.ProMax.Sqlite` | 7 文件 / 507 行 | SQLite 方言、WAL/PRAGMA、ON CONFLICT | 主库 + Microsoft.Data.Sqlite |
-| `Dapper.ProMax.PostgreSql` | 7 文件 / 542 行 | PG 方言、连接调优、COPY | 主库 + Npgsql |
-| `Dapper.ProMax.Redis` | 3 文件 / 155 行 | Redis 共享缓存 | 主库 + StackExchange.Redis |
-| `Dapper.ProMax.Sharding` | 9 文件 / 244 行 | 分片键路由、取模/范围策略 | 主库（零第三方） |
+| `ProMax.Dapper`（主库） | 111 文件 / 4932 行 | 抽象 + 通用实现 | Dapper, MS.DI, MS.Options |
+| `ProMax.Dapper.Mysql` | 7 文件 / 584 行 | MySQL 方言、连接调优、LOAD DATA、暂存表 | 主库 + MySqlConnector |
+| `ProMax.Dapper.Sqlite` | 7 文件 / 507 行 | SQLite 方言、WAL/PRAGMA、ON CONFLICT | 主库 + Microsoft.Data.Sqlite |
+| `ProMax.Dapper.PostgreSql` | 7 文件 / 542 行 | PG 方言、连接调优、COPY | 主库 + Npgsql |
+| `ProMax.Dapper.Redis` | 3 文件 / 155 行 | Redis 共享缓存 | 主库 + StackExchange.Redis |
+| `ProMax.Dapper.Sharding` | 9 文件 / 244 行 | 分片键路由、取模/范围策略 | 主库（零第三方） |
 
 依赖方向为单向星形：所有 Provider → 主库，Provider 之间无依赖。这一结构健康，重构后保持不变。
 
@@ -157,7 +157,7 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 
 #### R1 — 批量执行器基类抽取（消 600 行重复）
 
-- 新增 `src/Dapper.ProMax/Bulk/BulkExecutorBase.cs`
+- 新增 `src/ProMax.Dapper/Bulk/BulkExecutorBase.cs`
 - 抽取：`Resolve` / `Chunk` / `InsertChunksAsync` / `BuildUpdateRow` / `BuildValuesSelect` / `BulkDeleteByKeyAsync`
 - Provider 差异点抽象为 3 个 hook：
   - `protected virtual bool ShouldUseFastPath(...)` （MySQL LOAD DATA / PG COPY / SQLite false）
@@ -167,7 +167,7 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 
 #### R2 — 连接工厂基类抽取
 
-- 新增 `src/Dapper.ProMax/Session/ConnectionFactoryBase.cs`（主库，零驱动依赖）
+- 新增 `src/ProMax.Dapper/Session/ConnectionFactoryBase.cs`（主库，零驱动依赖）
 - 基类持有 `IOptions<DapperExtensionsOptions>`、`SlowQueryOptions`、`ISlowQuerySink`
 - 基类实现 `IConnectionFactory.Create()`（装饰）+ `ResolveConnectionString(role)`（含副本回落）
 - Provider 只需 `CreateRaw(string cs)` + 可选 `Tune(string cs)`
@@ -285,12 +285,12 @@ IRepository_2.cs → IRepositoryOfTKey.cs
 
 | 模块 | 重构前 | 闭环后 | 变化 |
 |---|---:|---:|---:|
-| `Dapper.ProMax`（主库） | 111 文件 / 4932 行 | 119 文件 / 5389 行 | +8 文件 / +457 行（新增基类、缓存、装配助手、注册中心） |
-| `Dapper.ProMax.Mysql` | 7 文件 / 584 行 | 7 文件 / 464 行 | −120 行 |
-| `Dapper.ProMax.Sqlite` | 7 文件 / 507 行 | 7 文件 / 277 行 | −230 行 |
-| `Dapper.ProMax.PostgreSql` | 7 文件 / 542 行 | 7 文件 / 321 行 | −221 行 |
-| `Dapper.ProMax.Redis` | 3 文件 / 155 行 | 3 文件 / 155 行 | 不变 |
-| `Dapper.ProMax.Sharding` | 9 文件 / 244 行 | 9 文件 / 244 行 | 不变 |
+| `ProMax.Dapper`（主库） | 111 文件 / 4932 行 | 119 文件 / 5389 行 | +8 文件 / +457 行（新增基类、缓存、装配助手、注册中心） |
+| `ProMax.Dapper.Mysql` | 7 文件 / 584 行 | 7 文件 / 464 行 | −120 行 |
+| `ProMax.Dapper.Sqlite` | 7 文件 / 507 行 | 7 文件 / 277 行 | −230 行 |
+| `ProMax.Dapper.PostgreSql` | 7 文件 / 542 行 | 7 文件 / 321 行 | −221 行 |
+| `ProMax.Dapper.Redis` | 3 文件 / 155 行 | 3 文件 / 155 行 | 不变 |
+| `ProMax.Dapper.Sharding` | 9 文件 / 244 行 | 9 文件 / 244 行 | 不变 |
 | **Provider 合计** | **2032 行** | **1461 行** | **净减 571 行** |
 
 ---

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>ProMax.Dapper</RootNamespace>
+    <AssemblyName>ProMax.Dapper</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <PackageId>ProMax.Dapper</PackageId>
+    <Description>零新增依赖的 MySQL Dapper 扩展：会话/UoW/保存点、声明式事务、双向映射、批量、缓存与慢查询监控。</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>ProMax.Dapper.UnitTests</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.CompilerServices.InternalsVisibleTo">
+      <_Parameter1>ProMax.Dapper.IntegrationTests</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>

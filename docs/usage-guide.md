@@ -1,6 +1,6 @@
 # 使用方案
 
-本文覆盖 Dapper.ProMax 各能力的完整用法。所有示例基于 .NET 10，假设已完成 `README.md` 中的注册。
+本文覆盖 ProMax.Dapper 各能力的完整用法。所有示例基于 .NET 10，假设已完成 `README.md` 中的注册。
 
 ---
 

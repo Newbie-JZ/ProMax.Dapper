@@ -1,0 +1,19 @@
+using ProMax.Dapper.Mapping;
+
+namespace ProMax.Dapper.UnitTests;
+
+/// <summary>字段策略测试样本。</summary>
+[Table("policy_sample")]
+internal sealed class PolicySample
+{
+    [Key]
+    public long Id { get; set; }
+
+    public string Name { get; set; } = string.Empty;
+
+    [WritePolicy(WritePolicy.IgnoreNull)]
+    public string? Optional { get; set; }
+
+    [WritePolicy(WritePolicy.IgnoreDefault)]
+    public int Count { get; set; }
+}
