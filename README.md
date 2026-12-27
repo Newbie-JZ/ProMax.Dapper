@@ -4,7 +4,7 @@
 
 - 目标框架：.NET 10 / C# 14
 - 构建约定：Nullable 开启、警告即错误、XML 文档强制、一类型一文件
-- 仓库：`https://gitee.com/yuexiademao/dapper.-pro-max.git`
+- 仓库：`https://github.com/YueXiaDeMao/ProMax.Dapper.git`
 
 ---
 
